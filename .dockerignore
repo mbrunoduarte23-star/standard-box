@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+config/.env
+config/.env.*
+database/*.sqlite
+database/*.sqlite-shm
+database/*.sqlite-wal
+uploads/produtos/*
+!uploads/produtos/.gitkeep
+vendor/
+/tmp/

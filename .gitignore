@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+config/.env
+config/.env.*
+!config/.env.example
+vendor/
+.DS_Store
+*.log
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+uploads/produtos/*
+!uploads/produtos/.gitkeep

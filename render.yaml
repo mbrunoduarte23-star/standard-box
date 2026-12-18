@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: standard-box-test
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/empresas.php
+    envVars:
+      - key: BOX_DB_DRIVER
+        value: sqlite
+      - key: BOX_DB_PATH
+        value: /var/lib/box/box.sqlite
+      - key: BOX_SEED_EMPRESA
+        value: Standard
+      - key: BOX_SEED_LOGIN
+        value: admin
+      - key: BOX_SEED_NOME
+        value: Administrador
+      - key: BOX_SEED_PASSWORD
+        sync: false
