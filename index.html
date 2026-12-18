@@ -1101,6 +1101,9 @@ async function apiSalvarUsuario(usuario) {
     body: JSON.stringify({ ...usuario, empresa_id: usuarioLogado.empresa_id })
   });
   const data = await resp.json();
+  if (resp.status === 401) {
+    tratarSessaoExpirada();
+  }
   if (!resp.ok || !data?.ok) throw new Error(data?.mensagem || 'Não foi possível salvar o usuário.');
   return data.usuario;
 }
@@ -1111,8 +1114,19 @@ async function apiAlternarUsuario(id) {
     body: JSON.stringify({ empresa_id: usuarioLogado.empresa_id, id, acao: 'toggle' })
   });
   const data = await resp.json();
+  if (resp.status === 401) {
+    tratarSessaoExpirada();
+  }
   if (!resp.ok || !data?.ok) throw new Error(data?.mensagem || 'Não foi possível alterar o usuário.');
   return data;
+}
+
+function tratarSessaoExpirada() {
+  usuarioLogado = null;
+  document.getElementById('app-shell').classList.remove('visible');
+  document.getElementById('tela-login').style.display = 'flex';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-alert').innerHTML = '<div class="alert alert-danger">Sua sessão expirou. Entre novamente para continuar.</div>';
 }
 
 /* =============================================
@@ -1161,7 +1175,7 @@ async function fazerLogin() {
       id:             data.usuario.id,
       empresa_id:     data.usuario.empresa_id,
       nome:           data.usuario.nome,
-      usuario:        data.usuario.usuario,
+      usuario:        data.usuario.login || data.usuario.usuario,
       perfil:         data.usuario.perfil,
       role_global:    data.usuario.role_global,
       limiteDesconto: data.usuario.limiteDesconto ?? data.usuario.limite_desconto ?? 0
