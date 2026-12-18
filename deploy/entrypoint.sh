@@ -22,6 +22,11 @@ if [ -n "${BOX_SEED_PASSWORD:-}" ]; then
     php /var/www/html/database/seed.php
 fi
 
+# O Apache roda como www-data e precisa gravar vendas, produtos e sessões no SQLite.
+touch "$DB_PATH"
+chown www-data:www-data "$DB_PATH"
+chmod 664 "$DB_PATH"
+
 sed -ri "s/^Listen [0-9]+/Listen ${PORT}/" /etc/apache2/ports.conf
 sed -ri "s/<VirtualHost \\*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 printf 'ServerName localhost\n' > /etc/apache2/conf-available/box-servername.conf
