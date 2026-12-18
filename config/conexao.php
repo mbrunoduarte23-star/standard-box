@@ -24,7 +24,7 @@ function box_db(): PDO
             $host = getenv('BOX_DB_HOST') ?: '127.0.0.1';
             $port = getenv('BOX_DB_PORT') ?: '5432';
             $name = getenv('BOX_DB_NAME') ?: 'standard_box';
-            $dsn = "pgsql:host={$host};port={$port};dbname={$name}";
+            $dsn = "pgsql:host={$host};port={$port};dbname={$name};sslmode=require";
         }
         $pdo = new PDO($dsn, getenv('BOX_DB_USER') ?: '', getenv('BOX_DB_PASS') ?: '', [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
