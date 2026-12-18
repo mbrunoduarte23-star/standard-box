@@ -1,9 +1,9 @@
 FROM php:8.3-apache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends sqlite3 libsqlite3-dev libonig-dev pkg-config \
+    && apt-get install -y --no-install-recommends sqlite3 libsqlite3-dev libpq-dev libonig-dev pkg-config \
     && rm -rf /var/lib/apt/lists/* \
-    && docker-php-ext-install pdo_sqlite mbstring \
+    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring \
     && a2enmod rewrite
 
 ENV BOX_DB_DRIVER=sqlite \
