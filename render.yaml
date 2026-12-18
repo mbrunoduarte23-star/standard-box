@@ -6,9 +6,17 @@ services:
     healthCheckPath: /api/empresas.php
     envVars:
       - key: BOX_DB_DRIVER
-        value: sqlite
-      - key: BOX_DB_PATH
-        value: /var/lib/box/box.sqlite
+        value: pgsql
+      - key: BOX_DB_HOST
+        value: aws-2-us-east-1.pooler.supabase.com
+      - key: BOX_DB_PORT
+        value: "5432"
+      - key: BOX_DB_NAME
+        value: postgres
+      - key: BOX_DB_USER
+        value: postgres.qrstoyofwjuxifzockca
+      - key: BOX_DB_PASS
+        sync: false
       - key: BOX_SEED_EMPRESA
         value: Standard
       - key: BOX_SEED_LOGIN
