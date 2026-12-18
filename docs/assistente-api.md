@@ -58,3 +58,29 @@ BOX_ASSISTENTE_API_KEY=<segredo gerado pelo responsável pela integração>
 ```
 
 A API fica protegida e retorna erro 401 enquanto a chave não for configurada. O próximo endpoint, em etapa posterior, será o webhook do WhatsApp para receber mensagens; esta API de consulta não envia mensagens e não altera estoque.
+
+## Camada de conversa de teste
+
+Para simular o atendimento sem conectar o WhatsApp, envie uma mensagem para:
+
+```text
+POST /api/assistente/conversa.php
+```
+
+Cabeçalho:
+
+```text
+X-Box-Assistant-Key: <BOX_ASSISTENTE_API_KEY>
+Content-Type: application/json
+```
+
+Corpo:
+
+```json
+{
+  "mensagem": "Tem creatina? Quero ver fotos",
+  "contexto": {}
+}
+```
+
+A resposta informa se o produto foi encontrado, se há estoque, o preço, as imagens disponíveis e se o atendimento deve ser transferido para uma pessoa. O contexto retornado pode ser enviado na próxima mensagem para manter o produto selecionado. A camada não envia mensagens e não altera vendas ou estoque.
