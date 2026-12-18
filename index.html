@@ -1169,12 +1169,12 @@ async function fazerLogin() {
       body: JSON.stringify({ empresa_id: empresaId, login, senha })
     });
 
+    const data = await resp.json().catch(() => ({}));
+
     if (!resp.ok) {
-      alertEl.innerHTML = '<div class="alert alert-danger">Erro ao conectar ao servidor. Tente novamente.</div>';
+      alertEl.innerHTML = `<div class="alert alert-danger">${data.mensagem || 'Não foi possível entrar. Verifique os dados informados.'}</div>`;
       return;
     }
-
-    const data = await resp.json();
 
     if (!data.ok) {
       alertEl.innerHTML = `<div class="alert alert-danger">${data.mensagem || 'Usuário ou senha inválidos.'}</div>`;
