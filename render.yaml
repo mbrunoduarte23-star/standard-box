@@ -23,6 +23,12 @@ services:
         value: produtos
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: BOX_PUBLIC_URL
+        value: https://standard-box-test.onrender.com
+      - key: BOX_ASSISTENTE_EMPRESA_ID
+        value: "1"
+      - key: BOX_ASSISTENTE_API_KEY
+        sync: false
       - key: BOX_SEED_EMPRESA
         value: Standard
       - key: BOX_SEED_LOGIN
