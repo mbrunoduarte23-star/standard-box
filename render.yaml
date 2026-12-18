@@ -17,6 +17,12 @@ services:
         value: postgres.qrstoyofwjuxifzockca
       - key: BOX_DB_PASS
         sync: false
+      - key: SUPABASE_URL
+        value: https://qrstoyofwjuxifzockca.supabase.co
+      - key: SUPABASE_STORAGE_BUCKET
+        value: produtos
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: BOX_SEED_EMPRESA
         value: Standard
       - key: BOX_SEED_LOGIN

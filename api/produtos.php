@@ -29,6 +29,7 @@ if ($method === 'GET') {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $produtos = $stmt->fetchAll();
+    $imagemStmt = $pdo->prepare('SELECT id, produto_id, url, ordem, principal, criado_em FROM produto_imagens WHERE produto_id=:produto_id ORDER BY principal DESC, ordem ASC, id ASC');
     foreach ($produtos as &$produto) {
         $produto['id'] = (int) $produto['id'];
         $produto['empresa_id'] = (int) $produto['empresa_id'];
@@ -37,6 +38,14 @@ if ($method === 'GET') {
         $produto['preco_venda'] = (float) $produto['preco_venda'];
         $produto['estoque_atual'] = (float) $produto['estoque_atual'];
         $produto['estoque_minimo'] = (float) $produto['estoque_minimo'];
+        $imagemStmt->execute(['produto_id' => $produto['id']]);
+        $produto['imagens'] = array_map(static function (array $imagem): array {
+            $imagem['id'] = (int) $imagem['id'];
+            $imagem['produto_id'] = (int) $imagem['produto_id'];
+            $imagem['ordem'] = (int) $imagem['ordem'];
+            $imagem['principal'] = (int) $imagem['principal'];
+            return $imagem;
+        }, $imagemStmt->fetchAll());
     }
     unset($produto);
     json_response(['ok' => true, 'produtos' => $produtos]);
