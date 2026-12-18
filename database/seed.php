@@ -29,14 +29,13 @@ try {
     $stmt = $pdo->prepare('SELECT id FROM usuarios WHERE empresa_id = :empresa_id AND login = :login LIMIT 1');
     $stmt->execute(['empresa_id' => $empresaId, 'login' => $login]);
     $usuarioId = (int) ($stmt->fetchColumn() ?: 0);
-    $hash = password_hash($senha, PASSWORD_DEFAULT);
-
     if ($usuarioId === 0) {
+        $hash = password_hash($senha, PASSWORD_DEFAULT);
         $stmt = $pdo->prepare("INSERT INTO usuarios (empresa_id, nome, login, senha_hash, perfil, limite_desconto) VALUES (:empresa_id, :nome, :login, :senha_hash, 'gestor', 100)");
         $stmt->execute(['empresa_id' => $empresaId, 'nome' => $nome, 'login' => $login, 'senha_hash' => $hash]);
     } else {
-        $stmt = $pdo->prepare("UPDATE usuarios SET nome=:nome, senha_hash=:senha_hash, perfil='gestor', ativo=1 WHERE id=:id AND empresa_id=:empresa_id");
-        $stmt->execute(['id' => $usuarioId, 'empresa_id' => $empresaId, 'nome' => $nome, 'senha_hash' => $hash]);
+        $stmt = $pdo->prepare("UPDATE usuarios SET nome=:nome, perfil='gestor', ativo=1 WHERE id=:id AND empresa_id=:empresa_id");
+        $stmt->execute(['id' => $usuarioId, 'empresa_id' => $empresaId, 'nome' => $nome]);
     }
 
     $pdo->commit();
