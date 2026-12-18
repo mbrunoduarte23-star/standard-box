@@ -10,7 +10,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 if ($method === 'GET') {
     $produtoId = (int) ($_GET['produto_id'] ?? 0);
     $limite = min(200, max(1, (int) ($_GET['limite'] ?? 50)));
-    $sql = 'SELECT m.*, p.codigo, p.nome AS produto_nome, u.nome AS usuario_nome
+    $sql = 'SELECT m.*, p.codigo, p.nome AS produto_nome, p.unidade, u.nome AS usuario_nome
             FROM movimentacoes_estoque m
             JOIN produtos p ON p.id = m.produto_id
             LEFT JOIN usuarios u ON u.id = m.usuario_id

@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS produtos (
     descricao TEXT,
     beneficios TEXT,
     observacoes TEXT,
+    lote TEXT,
+    data_vencimento DATE,
     ativo SMALLINT NOT NULL DEFAULT 1,
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

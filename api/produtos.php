@@ -38,6 +38,8 @@ if ($method === 'GET') {
         $produto['preco_venda'] = (float) $produto['preco_venda'];
         $produto['estoque_atual'] = (float) $produto['estoque_atual'];
         $produto['estoque_minimo'] = (float) $produto['estoque_minimo'];
+        $produto['lote'] = (string) ($produto['lote'] ?? '');
+        $produto['data_vencimento'] = $produto['data_vencimento'] ?: null;
         $imagemStmt->execute(['produto_id' => $produto['id']]);
         $produto['imagens'] = array_map(static function (array $imagem): array {
             $imagem['id'] = (int) $imagem['id'];
@@ -75,6 +77,8 @@ if ($method === 'POST') {
         'descricao' => texto($body['descricao'] ?? '', 5000),
         'beneficios' => texto($body['beneficios'] ?? '', 5000),
         'observacoes' => texto($body['observacoes'] ?? '', 5000),
+        'lote' => texto($body['lote'] ?? '', 120),
+        'data_vencimento' => texto($body['data_vencimento'] ?? '', 10) ?: null,
         'ativo' => !empty($body['ativo']) ? 1 : 0,
     ];
 
@@ -82,7 +86,8 @@ if ($method === 'POST') {
         $stmt = $pdo->prepare('UPDATE produtos SET codigo=:codigo, nome=:nome, marca=:marca, categoria=:categoria,
             preco_custo=:preco_custo, preco_venda=:preco_venda, estoque_atual=:estoque_atual,
             estoque_minimo=:estoque_minimo, unidade=:unidade, descricao=:descricao, beneficios=:beneficios,
-            observacoes=:observacoes, ativo=:ativo WHERE id=:id AND empresa_id=:empresa_id');
+            observacoes=:observacoes, lote=:lote, data_vencimento=:data_vencimento, ativo=:ativo
+            WHERE id=:id AND empresa_id=:empresa_id');
         $stmt->execute($dados + ['id' => $id]);
         if ($stmt->rowCount() === 0) {
             $check = $pdo->prepare('SELECT id FROM produtos WHERE id=:id AND empresa_id=:empresa_id');
@@ -94,8 +99,8 @@ if ($method === 'POST') {
 
     try {
         $stmt = $pdo->prepare('INSERT INTO produtos
-            (empresa_id, codigo, nome, marca, categoria, preco_custo, preco_venda, estoque_atual, estoque_minimo, unidade, descricao, beneficios, observacoes, ativo)
-            VALUES (:empresa_id, :codigo, :nome, :marca, :categoria, :preco_custo, :preco_venda, :estoque_atual, :estoque_minimo, :unidade, :descricao, :beneficios, :observacoes, :ativo)');
+            (empresa_id, codigo, nome, marca, categoria, preco_custo, preco_venda, estoque_atual, estoque_minimo, unidade, descricao, beneficios, observacoes, lote, data_vencimento, ativo)
+            VALUES (:empresa_id, :codigo, :nome, :marca, :categoria, :preco_custo, :preco_venda, :estoque_atual, :estoque_minimo, :unidade, :descricao, :beneficios, :observacoes, :lote, :data_vencimento, :ativo)');
         $stmt->execute($dados);
         json_response(['ok' => true, 'id' => (int) $pdo->lastInsertId(), 'codigo' => $codigo], 201);
     } catch (PDOException $e) {

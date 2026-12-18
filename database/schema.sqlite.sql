@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS produtos (
     descricao TEXT,
     beneficios TEXT,
     observacoes TEXT,
+    lote TEXT,
+    data_vencimento TEXT,
     ativo INTEGER NOT NULL DEFAULT 1,
     criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
