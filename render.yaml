@@ -3,7 +3,7 @@ services:
     name: standard-box-test
     runtime: docker
     plan: free
-    healthCheckPath: /api/empresas.php
+    healthCheckPath: /api/health.php
     envVars:
       - key: BOX_DB_DRIVER
         value: pgsql
