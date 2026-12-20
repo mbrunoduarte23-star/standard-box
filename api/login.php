@@ -7,6 +7,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $body = request_json();
+$agora = time();
+if (!empty($_SESSION['box_login_bloqueado_ate']) && $agora < (int)$_SESSION['box_login_bloqueado_ate']) {
+    json_response(['ok' => false, 'mensagem' => 'Muitas tentativas. Aguarde alguns segundos e tente novamente.'], 429);
+}
+if (!isset($_SESSION['box_login_falhas'])) $_SESSION['box_login_falhas'] = 0;
 $empresaId = (int) ($body['empresa_id'] ?? 0);
 $login = texto($body['login'] ?? $body['usuario'] ?? '', 120);
 $senha = (string) ($body['senha'] ?? '');
@@ -25,10 +30,14 @@ $stmt->execute(['empresa_id' => $empresaId, 'login' => $login]);
 $usuario = $stmt->fetch();
 
 if (!$usuario || !password_verify($senha, $usuario['senha_hash'])) {
-    usleep(250000);
+    $_SESSION['box_login_falhas'] = (int)$_SESSION['box_login_falhas'] + 1;
+    if ($_SESSION['box_login_falhas'] >= 5) { $_SESSION['box_login_bloqueado_ate'] = time() + 30; $_SESSION['box_login_falhas'] = 0; }
+    usleep(350000);
     json_response(['ok' => false, 'mensagem' => 'Usuário ou senha inválidos.'], 401);
 }
 
+$_SESSION['box_login_falhas'] = 0;
+unset($_SESSION['box_login_bloqueado_ate']);
 session_regenerate_id(true);
 unset($usuario['senha_hash']);
 $usuario['id'] = (int) $usuario['id'];

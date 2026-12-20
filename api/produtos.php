@@ -10,11 +10,12 @@ $method = $_SERVER['REQUEST_METHOD'];
 if ($method === 'GET') {
     $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
     $busca = texto($_GET['busca'] ?? '', 120);
+    $incluirInativos = !empty($_GET['incluir_inativos']) && ($usuario['perfil'] ?? '') === 'gestor';
 
     $sql = 'SELECT p.*, COALESCE(img.url, NULL) AS imagem_principal_url
             FROM produtos p
             LEFT JOIN produto_imagens img ON img.produto_id = p.id AND img.principal = 1
-            WHERE p.empresa_id = :empresa_id';
+            WHERE p.empresa_id = :empresa_id' . ($incluirInativos ? '' : ' AND p.ativo = 1');
     $params = ['empresa_id' => $empresaId];
     if ($id > 0) {
         $sql .= ' AND p.id = :id';
@@ -94,6 +95,7 @@ if ($method === 'POST') {
             $check->execute(['id' => $id, 'empresa_id' => $empresaId]);
             if (!$check->fetch()) json_response(['ok' => false, 'mensagem' => 'Produto não encontrado.'], 404);
         }
+        registrar_auditoria($usuario, $id > 0 ? 'PRODUTO_EDITADO' : 'PRODUTO_CRIADO', 'produto', $id, ['codigo'=>$codigo]);
         json_response(['ok' => true, 'id' => $id, 'codigo' => $codigo]);
     }
 

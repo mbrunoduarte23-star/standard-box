@@ -80,5 +80,16 @@ CREATE TABLE IF NOT EXISTS venda_itens (
     produto_id BIGINT NOT NULL REFERENCES produtos(id),
     quantidade NUMERIC(14,3) NOT NULL,
     preco_unitario NUMERIC(14,2) NOT NULL,
+    custo_unitario NUMERIC(14,2) NOT NULL DEFAULT 0,
     total NUMERIC(14,2) NOT NULL
 );
+
+
+CREATE TABLE IF NOT EXISTS caixas (
+    id BIGSERIAL PRIMARY KEY, empresa_id BIGINT NOT NULL REFERENCES empresas(id), usuario_abertura BIGINT REFERENCES usuarios(id), usuario_fechamento BIGINT REFERENCES usuarios(id), status TEXT NOT NULL DEFAULT 'aberto', saldo_inicial NUMERIC(14,2) NOT NULL DEFAULT 0, total_vendas NUMERIC(14,2) NOT NULL DEFAULT 0, valor_fechamento NUMERIC(14,2), aberto_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, fechado_em TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS auditoria (
+    id BIGSERIAL PRIMARY KEY, empresa_id BIGINT REFERENCES empresas(id), usuario_id BIGINT REFERENCES usuarios(id) ON DELETE SET NULL, acao TEXT NOT NULL, entidade TEXT, entidade_id BIGINT, detalhes JSONB, ip TEXT, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS whatsapp_eventos (id BIGSERIAL PRIMARY KEY, mensagem_id TEXT NOT NULL UNIQUE, remetente TEXT, payload JSONB, processado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);

@@ -9,7 +9,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
     $produtoId = (int) ($_GET['produto_id'] ?? 0);
-    $limite = min(200, max(1, (int) ($_GET['limite'] ?? 50)));
+    $limite = min(1000, max(1, (int) ($_GET['limite'] ?? 200)));
     $sql = 'SELECT m.*, p.codigo, p.nome AS produto_nome, p.unidade, u.nome AS usuario_nome
             FROM movimentacoes_estoque m
             JOIN produtos p ON p.id = m.produto_id
@@ -33,7 +33,7 @@ if ($produtoId <= 0 || !in_array($tipo, ['entrada', 'saida', 'ajuste'], true) ||
 }
 try {
     $pdo->beginTransaction();
-    $stmt = $pdo->prepare('SELECT id, estoque_atual FROM produtos WHERE id=:id AND empresa_id=:empresa_id AND ativo=1');
+    $stmt = $pdo->prepare('SELECT id, estoque_atual FROM produtos WHERE id=:id AND empresa_id=:empresa_id AND ativo=1 FOR UPDATE');
     $stmt->execute(['id' => $produtoId, 'empresa_id' => $empresaId]);
     $produto = $stmt->fetch();
     if (!$produto) json_response(['ok' => false, 'mensagem' => 'Produto não encontrado.'], 404);
@@ -46,6 +46,7 @@ try {
         ->execute(['empresa_id' => $empresaId, 'produto_id' => $produtoId, 'usuario_id' => $usuario['id'], 'tipo' => $tipo, 'quantidade' => $quantidade, 'motivo' => $motivo]);
     $id = (int) $pdo->lastInsertId();
     $pdo->commit();
+    registrar_auditoria($usuario, 'ESTOQUE_MOVIMENTADO', 'produto', $produtoId, ['tipo'=>$tipo, 'quantidade'=>$quantidade, 'motivo'=>$motivo]);
     json_response(['ok' => true, 'id' => $id, 'produto_id' => $produtoId, 'estoque_anterior' => $atual, 'estoque_atual' => $novo], 201);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

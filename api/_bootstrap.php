@@ -38,9 +38,24 @@ function request_json(): array
 
 function usuario_atual(): ?array
 {
-    return isset($_SESSION['box_usuario']) && is_array($_SESSION['box_usuario'])
-        ? $_SESSION['box_usuario']
-        : null;
+    if (!isset($_SESSION['box_usuario']) || !is_array($_SESSION['box_usuario'])) return null;
+    $sessao = $_SESSION['box_usuario'];
+    try {
+        $stmt = box_db()->prepare('SELECT id, empresa_id, nome, login, perfil, limite_desconto, ativo FROM usuarios WHERE id=:id AND empresa_id=:empresa_id LIMIT 1');
+        $stmt->execute(['id' => (int)($sessao['id'] ?? 0), 'empresa_id' => (int)($sessao['empresa_id'] ?? 0)]);
+        $atual = $stmt->fetch();
+        if (!$atual || (int)$atual['ativo'] !== 1) {
+            $_SESSION = [];
+            return null;
+        }
+        $atual['id'] = (int)$atual['id'];
+        $atual['empresa_id'] = (int)$atual['empresa_id'];
+        $atual['limite_desconto'] = (float)$atual['limite_desconto'];
+        $_SESSION['box_usuario'] = $atual;
+        return $atual;
+    } catch (Throwable $e) {
+        return $sessao;
+    }
 }
 
 function exigir_login(): array
@@ -68,6 +83,14 @@ function empresa_id_autorizada(array $usuario, mixed $informada = null): int
         json_response(['ok' => false, 'mensagem' => 'Empresa não autorizada.'], 403);
     }
     return $empresaId;
+}
+
+function registrar_auditoria(array $usuario, string $acao, string $entidade = '', ?int $entidadeId = null, array $detalhes = []): void
+{
+    try {
+        $stmt = box_db()->prepare('INSERT INTO auditoria (empresa_id, usuario_id, acao, entidade, entidade_id, detalhes, ip) VALUES (:empresa,:usuario,:acao,:entidade,:entidade_id,:detalhes,:ip)');
+        $stmt->execute(['empresa'=>(int)$usuario['empresa_id'], 'usuario'=>(int)$usuario['id'], 'acao'=>$acao, 'entidade'=>$entidade ?: null, 'entidade_id'=>$entidadeId, 'detalhes'=>json_encode($detalhes, JSON_UNESCAPED_UNICODE), 'ip'=>$_SERVER['REMOTE_ADDR'] ?? null]);
+    } catch (Throwable $e) { error_log('Falha ao registrar auditoria: '.$e->getMessage()); }
 }
 
 function texto(mixed $value, int $max = 255): string

@@ -8,7 +8,7 @@ $empresaId = empresa_id_autorizada($usuario, $_GET['empresa_id'] ?? null);
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
-    $limite = min(200, max(1, (int) ($_GET['limite'] ?? 50)));
+    $limite = min(2000, max(1, (int) ($_GET['limite'] ?? 200)));
     $stmt = $pdo->prepare('SELECT v.*, u.nome AS usuario_nome FROM vendas v LEFT JOIN usuarios u ON u.id=v.usuario_id WHERE v.empresa_id=:empresa_id ORDER BY v.id DESC LIMIT ' . $limite);
     $stmt->execute(['empresa_id' => $empresaId]);
     $vendas = $stmt->fetchAll();
@@ -34,7 +34,7 @@ if (!is_array($itens) || count($itens) === 0) json_response(['ok' => false, 'men
 
 try {
     $pdo->beginTransaction();
-    $prodStmt = $pdo->prepare('SELECT id, codigo, nome, preco_venda, estoque_atual FROM produtos WHERE empresa_id=:empresa_id AND ativo=1 AND (id=:id OR codigo=:codigo)');
+    $prodStmt = $pdo->prepare('SELECT id, codigo, nome, preco_venda, preco_custo, estoque_atual FROM produtos WHERE empresa_id=:empresa_id AND ativo=1 AND (id=:id OR codigo=:codigo) FOR UPDATE');
     $linhas = [];
     $total = 0.0;
     foreach ($itens as $item) {
@@ -48,7 +48,7 @@ try {
         if ((float) $produto['estoque_atual'] < $qtd) json_response(['ok' => false, 'mensagem' => 'Estoque insuficiente: ' . $produto['nome']], 422);
         $preco = (float) $produto['preco_venda'];
         $linhaTotal = $qtd * $preco;
-        $linhas[] = ['produto' => $produto, 'quantidade' => $qtd, 'preco' => $preco, 'total' => $linhaTotal];
+        $linhas[] = ['produto' => $produto, 'quantidade' => $qtd, 'preco' => $preco, 'custo' => (float)$produto['preco_custo'], 'total' => $linhaTotal];
         $total += $linhaTotal;
     }
     if ($desconto > (float) ($usuario['limite_desconto'] ?? 0)) json_response(['ok' => false, 'mensagem' => 'Desconto acima do limite do usuário.'], 403);
@@ -56,17 +56,18 @@ try {
     $pdo->prepare('INSERT INTO vendas (empresa_id, usuario_id, canal, status, total_original, desconto, total_final, forma_pagamento) VALUES (:empresa_id,:usuario_id,:canal,:status,:total_original,:desconto,:total_final,:forma)')
         ->execute(['empresa_id' => $empresaId, 'usuario_id' => $usuario['id'], 'canal' => $canal, 'status' => 'confirmada', 'total_original' => $total, 'desconto' => $desconto, 'total_final' => $totalFinal, 'forma' => $forma]);
     $vendaId = (int) $pdo->lastInsertId();
-    $itemStmt = $pdo->prepare('INSERT INTO venda_itens (venda_id, produto_id, quantidade, preco_unitario, total) VALUES (:venda_id,:produto_id,:quantidade,:preco,:total)');
+    $itemStmt = $pdo->prepare('INSERT INTO venda_itens (venda_id, produto_id, quantidade, preco_unitario, custo_unitario, total) VALUES (:venda_id,:produto_id,:quantidade,:preco,:custo,:total)');
     $estoqueStmt = $pdo->prepare('UPDATE produtos SET estoque_atual=estoque_atual-:quantidade, atualizado_em=CURRENT_TIMESTAMP WHERE id=:id AND empresa_id=:empresa_id AND estoque_atual>=:quantidade');
     $movStmt = $pdo->prepare('INSERT INTO movimentacoes_estoque (empresa_id, produto_id, usuario_id, tipo, quantidade, motivo) VALUES (:empresa_id,:produto_id,:usuario_id,:tipo,:quantidade,:motivo)');
     foreach ($linhas as $linha) {
         $produto = $linha['produto'];
-        $itemStmt->execute(['venda_id' => $vendaId, 'produto_id' => $produto['id'], 'quantidade' => $linha['quantidade'], 'preco' => $linha['preco'], 'total' => $linha['total']]);
+        $itemStmt->execute(['venda_id' => $vendaId, 'produto_id' => $produto['id'], 'quantidade' => $linha['quantidade'], 'preco' => $linha['preco'], 'custo' => $linha['custo'], 'total' => $linha['total']]);
         $estoqueStmt->execute(['quantidade' => $linha['quantidade'], 'id' => $produto['id'], 'empresa_id' => $empresaId]);
         if ($estoqueStmt->rowCount() !== 1) json_response(['ok' => false, 'mensagem' => 'Estoque alterado durante a venda. Tente novamente.'], 409);
         $movStmt->execute(['empresa_id' => $empresaId, 'produto_id' => $produto['id'], 'usuario_id' => $usuario['id'], 'tipo' => 'saida', 'quantidade' => $linha['quantidade'], 'motivo' => 'Venda #' . $vendaId]);
     }
     $pdo->commit();
+    registrar_auditoria($usuario, 'VENDA_CRIADA', 'venda', $vendaId, ['total'=>$totalFinal, 'itens'=>count($linhas)]);
     json_response(['ok' => true, 'id' => $vendaId, 'total_original' => $total, 'desconto' => $desconto, 'total_final' => $totalFinal], 201);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

@@ -20,6 +20,7 @@ try {
     }
     $pdo->exec('ALTER TABLE produtos ADD COLUMN IF NOT EXISTS lote TEXT');
     $pdo->exec('ALTER TABLE produtos ADD COLUMN IF NOT EXISTS data_vencimento DATE');
+    $pdo->exec('ALTER TABLE venda_itens ADD COLUMN IF NOT EXISTS custo_unitario NUMERIC(14,2) NOT NULL DEFAULT 0');
     $pdo->commit();
     echo "Esquema PostgreSQL pronto.\n";
 } catch (Throwable $e) {

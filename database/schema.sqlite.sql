@@ -90,7 +90,18 @@ CREATE TABLE IF NOT EXISTS venda_itens (
     produto_id INTEGER NOT NULL,
     quantidade REAL NOT NULL,
     preco_unitario REAL NOT NULL,
+    custo_unitario REAL NOT NULL DEFAULT 0,
     total REAL NOT NULL,
     FOREIGN KEY (venda_id) REFERENCES vendas(id) ON DELETE CASCADE,
     FOREIGN KEY (produto_id) REFERENCES produtos(id)
 );
+
+
+CREATE TABLE IF NOT EXISTS caixas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, empresa_id INTEGER NOT NULL, usuario_abertura INTEGER, usuario_fechamento INTEGER, status TEXT NOT NULL DEFAULT 'aberto', saldo_inicial REAL NOT NULL DEFAULT 0, total_vendas REAL NOT NULL DEFAULT 0, valor_fechamento REAL, aberto_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, fechado_em TEXT
+);
+CREATE TABLE IF NOT EXISTS auditoria (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, empresa_id INTEGER, usuario_id INTEGER, acao TEXT NOT NULL, entidade TEXT, entidade_id INTEGER, detalhes TEXT, ip TEXT, criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS whatsapp_eventos (id INTEGER PRIMARY KEY AUTOINCREMENT, mensagem_id TEXT NOT NULL UNIQUE, remetente TEXT, payload TEXT, processado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);

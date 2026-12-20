@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
 <title>StandardBox — Gestão Corporativa</title>
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -799,6 +799,7 @@ textarea.form-control { resize: vertical; }
    ESTADO GLOBAL
    ============================================= */
 let usuarioLogado = null;
+let caixaAtual = null;
 let estado = {
   tela: 'dashboard',
   carrinho: [],
@@ -867,21 +868,8 @@ async function apiLogout() {
    PERSISTÊNCIA LOCAL (cache/fallback)
    ============================================= */
 
-function salvarLocal() {
-  try {
-    localStorage.setItem('sb_cache', JSON.stringify({
-      vendas: DB.vendas, caixa: DB.caixa,
-      produtos: DB.produtos, proximoId: DB.proximoId, logs: DB.logs
-    }));
-  } catch (e) {}
-}
-
-function carregarLocal() {
-  try {
-    const d = localStorage.getItem('sb_cache');
-    if (d) aplicarDados(JSON.parse(d));
-  } catch (e) {}
-}
+function salvarLocal() { /* Persistência oficial é server-side; não manter dados potencialmente obsoletos no navegador. */ }
+function carregarLocal() { /* Cache legado desativado para evitar vazamento entre empresas/usuários. */ }
 
 function aplicarDados(data) {
   if (!data) return;
@@ -892,13 +880,7 @@ function aplicarDados(data) {
   if (Array.isArray(data.produtos) && data.produtos.length > 0) DB.produtos = data.produtos;
 }
 
-function salvar() {
-  salvarLocal();
-  apiSalvarDados({
-    vendas: DB.vendas, caixa: DB.caixa, logs: DB.logs,
-    produtos: DB.produtos, proximoId: DB.proximoId
-  }).catch(() => {});
-}
+function salvar() { /* Alterações são enviadas por APIs específicas; endpoint legado não é utilizado. */ }
 
 function adicionarLog(acao, detalhes = {}) {
   if (!usuarioLogado) return;
@@ -931,9 +913,6 @@ async function init() {
     document.getElementById('login-empresa').innerHTML =
       '<option value="">Selecione a empresa</option><option value="1">Standard</option>';
   }
-
-  // Carrega cache local enquanto verifica sessão
-  carregarLocal();
 
   // Verifica sessão ativa
   try {
@@ -1078,7 +1057,7 @@ async function apiCriarMovimentacao(movimentacao) {
 
 async function apiCarregarVendas() {
   if (!usuarioLogado?.empresa_id) return;
-  const resp = await fetch(`/api/vendas.php?empresa_id=${encodeURIComponent(usuarioLogado.empresa_id)}`, { credentials: 'include' });
+  const resp = await fetch(`/api/vendas.php?empresa_id=${encodeURIComponent(usuarioLogado.empresa_id)}&limite=2000`, { credentials: 'include' });
   if (!resp.ok) throw new Error('Erro ao buscar vendas');
   const data = await resp.json();
   if (!data.ok || !Array.isArray(data.vendas)) return;
@@ -1089,7 +1068,7 @@ async function apiCarregarVendas() {
     usuarioId: Number(v.usuario_id || 0),
     itens: (v.itens || []).map(i => ({
       codigo: i.codigo, nome: i.nome, qtd: Number(i.quantidade),
-      precoUnit: Number(i.preco_unitario), total: Number(i.total)
+      precoUnit: Number(i.preco_unitario), custoUnit: Number(i.custo_unitario || 0), total: Number(i.total)
     })),
     totalOriginal: Number(v.total_original || 0),
     desconto: Number(v.desconto || 0),
@@ -1101,7 +1080,7 @@ async function apiCarregarVendas() {
 
 async function apiCarregarMovimentacoes() {
   if (!usuarioLogado?.empresa_id) return;
-  const resp = await fetch(`/api/movimentacoes.php?empresa_id=${encodeURIComponent(usuarioLogado.empresa_id)}&limite=100`, { credentials: 'include' });
+  const resp = await fetch(`/api/movimentacoes.php?empresa_id=${encodeURIComponent(usuarioLogado.empresa_id)}&limite=1000`, { credentials: 'include' });
   if (!resp.ok) throw new Error('Erro ao buscar movimentações');
   const data = await resp.json();
   if (data.ok && Array.isArray(data.movimentacoes)) DB.movimentacoes = data.movimentacoes;
@@ -1296,7 +1275,7 @@ function renderPagina() {
   };
   const fn = map[estado.tela];
   if (fn) el.innerHTML = fn();
-  if (estado.tela === 'caixa') setTimeout(() => renderListaCaixa(''), 50);
+  if (estado.tela === 'caixa') { setTimeout(() => { renderListaCaixa(''); consultarCaixa(); document.getElementById('leitor-codigo')?.focus(); }, 50); }
 }
 
 function toggleSidebar() {
@@ -1312,6 +1291,9 @@ function fecharSidebar() {
    UTILITÁRIOS
    ============================================= */
 
+function esc(value) {
+  return String(value ?? '').replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
+}
 function fmt(v) {
   return 'R$\u00a0' + parseFloat(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
@@ -1350,19 +1332,19 @@ function fecharModal(id) {
 
 function renderDashboard() {
   const isGestor    = usuarioLogado.perfil === 'gestor';
-  const prodBaixos  = DB.produtos.filter(p => p.estoqueAtual <= (p.estoqueMin || p.estoqueMinimo || 5));
-  const totalProd   = DB.produtos.length;
+  const prodBaixos  = DB.produtos.filter(p => p.ativo !== 0 && p.estoqueAtual <= (p.estoqueMin || p.estoqueMinimo || 5));
+  const totalProd   = DB.produtos.filter(p => p.ativo !== 0).length;
   const vendasHoje  = DB.vendas.filter(v => (v.data || '').startsWith(hoje()));
   const fatHoje     = vendasHoje.reduce((s, v) => s + (v.totalFinal || v.total || 0), 0);
   const fatTotal    = DB.vendas.reduce((s, v) => s + (v.totalFinal || v.total || 0), 0);
-  const totalEstoque = DB.produtos.reduce((s, p) => s + (p.estoqueAtual * (p.precoVenda || 0)), 0);
+  const totalEstoque = DB.produtos.filter(p => p.ativo !== 0).reduce((s, p) => s + (p.estoqueAtual * (p.precoVenda || 0)), 0);
 
   let custoTotal = 0, lucroTotal = 0;
   if (isGestor) {
     DB.vendas.forEach(v => {
       (v.itens || []).forEach(i => {
         const prod = DB.produtos.find(p => p.codigo === i.codigo);
-        if (prod) custoTotal += (prod.precoCusto || prod.custo || 0) * i.qtd;
+        if (prod) custoTotal += Number(i.custoUnit || i.custo_unitario || prod.precoCusto || prod.custo || 0) * Number(i.qtd || i.quantidade || 0);
       });
     });
     lucroTotal = fatTotal - custoTotal;
@@ -1482,9 +1464,10 @@ function renderDashboard() {
 
 function imagemProdutoHTML(produto, tamanho = 58) {
   const url = produto?.imagemPrincipalUrl || '';
+  const nomeSeguro = esc(produto?.nome || 'Produto');
   const estilo = `width:${tamanho}px;height:${tamanho}px;object-fit:cover;border-radius:10px;flex:0 0 ${tamanho}px`;
   return url
-    ? `<img src="${url}" alt="${produto.nome}" loading="lazy" style="${estilo};border:1px solid var(--border);background:var(--card-2)">`
+    ? `<img src="${esc(url)}" alt="${nomeSeguro}" loading="lazy" style="${estilo};border:1px solid var(--border);background:var(--card-2)">`
     : `<div aria-label="Produto sem imagem" style="${estilo};display:flex;align-items:center;justify-content:center;background:var(--bg);border:1px dashed var(--border);font-size:${Math.max(18, Math.round(tamanho * .42))}px">📦</div>`;
 }
 
@@ -1492,7 +1475,7 @@ function renderCatalogo() {
   const marcas = ['Todas', ...new Set(DB.produtos.map(p => p.marca).filter(Boolean))];
   const cats   = ['Todas', ...new Set(DB.produtos.map(p => p.categoria).filter(Boolean))];
 
-  let prods = DB.produtos.filter(p => {
+  let prods = DB.produtos.filter(p => p.ativo !== 0).filter(p => {
     const okM = estado.filtroMarca === 'Todas' || p.marca === estado.filtroMarca;
     const okC = estado.filtroCategoria === 'Todas' || p.categoria === estado.filtroCategoria;
     const okB = !estado.busca || [p.nome, p.marca, p.codigo, p.categoria].join(' ').toLowerCase().includes(estado.busca.toLowerCase());
@@ -1505,7 +1488,7 @@ function renderCatalogo() {
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
       <div class="card-title" style="margin:0">📖 Catálogo — ${prods.length} produto(s)</div>
-      ${isGestor ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="abrirModalCadastros()">⚙️ Marcas e categorias</button><button class="btn btn-primary btn-sm" onclick="abrirModalProduto()">+ Novo Produto</button></div>` : ''}
+      ${isGestor ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="abrirModalCadastros()">⚙️ Marcas e categorias</button><button class="btn btn-outline btn-sm" onclick="document.getElementById('arquivo-importacao').click()">⬆️ Importar Excel</button><input id="arquivo-importacao" type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarCatalogo(event)"><button class="btn btn-primary btn-sm" onclick="abrirModalProduto()">+ Novo Produto</button></div>` : ''}
     </div>
     <input class="form-control" type="search" placeholder="🔍 Buscar produto, marca ou código..."
       value="${estado.busca}" oninput="estado.busca=this.value;renderPagina()" style="margin-bottom:12px">
@@ -1571,7 +1554,7 @@ function renderEstoque() {
   const marcas = [...new Set(DB.produtos.map(p => p.marca).filter(Boolean))];
 
   const busca = estado.filtroProduto.toLowerCase();
-  let prods = DB.produtos.filter(p =>
+  let prods = DB.produtos.filter(p => p.ativo !== 0 &&
     (!busca || (p.nome + (p.codigo||'') + (p.categoria||'') + (p.marca||'')).toLowerCase().includes(busca)) &&
     (!estado.filtroCategoriaProd || p.categoria === estado.filtroCategoriaProd) &&
     (!estado.filtroMarcaProd     || p.marca     === estado.filtroMarcaProd)
@@ -1692,15 +1675,41 @@ function irPaginaEstoque(p) { estado.paginaProduto = p; renderPagina(); }
    CAIXA / VENDAS
    ============================================= */
 
+async function consultarCaixa() {
+  try { const r = await fetch(`/api/caixa.php?empresa_id=${encodeURIComponent(usuarioLogado.empresa_id)}`, {credentials:'include'}); const d = await r.json(); caixaAtual = d.caixa || null; const el=document.getElementById('status-caixa'); if(el) el.textContent = caixaAtual ? `Aberto desde ${fmtData(caixaAtual.aberto_em)} · saldo inicial ${fmt(caixaAtual.saldo_inicial)}` : 'Nenhum caixa aberto'; } catch(e) { const el=document.getElementById('status-caixa'); if(el) el.textContent='Não foi possível consultar o caixa'; }
+}
+async function abrirCaixa() {
+  if (usuarioLogado.perfil !== 'gestor') return showToast('Apenas gestores podem abrir o caixa.', 'error');
+  const saldo = parseFloat(prompt('Saldo inicial do caixa (R$):', '0') || '0'); if (!Number.isFinite(saldo) || saldo < 0) return;
+  try { const r=await fetch('/api/caixa.php',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({empresa_id:usuarioLogado.empresa_id,acao:'abrir',saldo_inicial:saldo})}); const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.mensagem||'Não foi possível abrir o caixa.'); showToast('Caixa aberto.','success'); consultarCaixa(); } catch(e) { showToast(e.message,'error'); }
+}
+async function fecharCaixa() {
+  if (usuarioLogado.perfil !== 'gestor') return showToast('Apenas gestores podem fechar o caixa.', 'error');
+  if (!caixaAtual) return showToast('Não há caixa aberto.', 'warning');
+  const valor = parseFloat(prompt('Valor conferido no caixa (R$):', '0') || '0'); if (!Number.isFinite(valor) || valor < 0) return;
+  if (!confirm('Confirmar fechamento do caixa?')) return;
+  try { const r=await fetch('/api/caixa.php',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({empresa_id:usuarioLogado.empresa_id,acao:'fechar',id:caixaAtual.id,valor_fechamento:valor})}); const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.mensagem||'Não foi possível fechar o caixa.'); caixaAtual=null; showToast('Caixa fechado.','success'); consultarCaixa(); } catch(e) { showToast(e.message,'error'); }
+}
+
+async function importarCatalogo(event) {
+  const arquivo=event.target.files?.[0]; if(!arquivo) return; if(typeof XLSX==='undefined') return showToast('Biblioteca XLSX não carregada.','error');
+  try { const wb=XLSX.read(await arquivo.arrayBuffer(),{type:'array'}); const linhas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''}); const r=await fetch('/api/importar.php',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({empresa_id:usuarioLogado.empresa_id,produtos:linhas})}); const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.mensagem||'Falha na importação.'); await apiCarregarDados(); renderPagina(); showToast(`${d.processados} produto(s) importado(s). ${d.erros?.length||0} erro(s).`, d.erros?.length?'warning':'success'); } catch(e) { showToast(e.message||'Não foi possível importar o catálogo.','error'); } finally { event.target.value=''; }
+}
+
 function renderCaixa() {
   const total = estado.carrinho.reduce((s, i) => s + i.qtd * (i.precoVenda || i.preco || 0), 0);
   return `
+  <div class="card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><strong>💵 Caixa</strong><div id="status-caixa" style="font-size:12px;color:var(--text-3)">Consultando status...</div></div><div style="display:flex;gap:8px"><button class="btn btn-outline btn-sm" onclick="abrirCaixa()">Abrir caixa</button><button class="btn btn-danger btn-sm" onclick="fecharCaixa()">Fechar caixa</button></div></div></div>
   <div class="grid-2" style="align-items:start">
     <div>
       <div class="card">
         <div class="card-title">🔍 Buscar Produto</div>
-        <input class="form-control" type="search" id="busca-caixa" placeholder="Nome ou código..."
+        <label class="form-label" for="leitor-codigo">Leitor de código de barras</label>
+        <input class="form-control" id="leitor-codigo" inputmode="numeric" autocomplete="off" placeholder="Aponte o leitor e aguarde o Enter"
+          onkeydown="processarCodigoBarras(event)" style="margin-bottom:8px">
+        <input class="form-control" type="search" id="busca-caixa" placeholder="Buscar por nome ou código..."
           oninput="renderListaCaixa(this.value)" style="margin-bottom:12px">
+        <small style="display:block;color:var(--text-3);margin-bottom:10px">Compatível com leitores USB que funcionam como teclado.</small>
         <div id="lista-caixa" style="max-height:450px;overflow-y:auto"></div>
       </div>
     </div>
@@ -1756,7 +1765,7 @@ function renderCaixa() {
 function renderListaCaixa(busca = '') {
   const div = document.getElementById('lista-caixa');
   if (!div) return;
-  const lista = DB.produtos.filter(p =>
+  const lista = DB.produtos.filter(p => p.ativo !== 0 &&
     p.estoqueAtual > 0 &&
     (!busca || (p.nome + (p.codigo||'')).toLowerCase().includes(busca.toLowerCase()))
   ).slice(0, 30);
@@ -1775,9 +1784,22 @@ function renderListaCaixa(busca = '') {
       </div>`).join('');
 }
 
+function processarCodigoBarras(event) {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  const campo = event.currentTarget;
+  const codigo = campo.value.trim();
+  if (!codigo) return;
+  const prod = DB.produtos.find(p => p.ativo !== 0 && String(p.codigo) === codigo);
+  if (!prod) { showToast(`Código não encontrado: ${codigo}`, 'error'); campo.select(); return; }
+  adicionarCarrinho(prod.codigo);
+  campo.value = '';
+  campo.focus();
+}
+
 function adicionarCarrinho(codigo) {
-  const prod = DB.produtos.find(p => p.codigo === codigo);
-  if (!prod) return showToast('Produto não encontrado', 'error');
+  const prod = DB.produtos.find(p => p.ativo !== 0 && p.codigo === codigo);
+  if (!prod) return showToast('Produto não encontrado ou inativo', 'error');
   if (prod.estoqueAtual <= 0) return showToast('Sem estoque disponível!', 'error');
   const item = estado.carrinho.find(i => i.codigo === codigo);
   if (item) {
@@ -2218,10 +2240,13 @@ function renderRelatorios() {
   if (usuarioLogado.perfil !== 'gestor')
     return '<div class="card"><p style="color:var(--text-3)">Acesso restrito a gestores.</p></div>';
 
+  const inicioRel = estado.relInicio || '';
+  const fimRel = estado.relFim || '';
+  const vendasFiltradas = DB.vendas.filter(v => { const d = String(v.data || '').slice(0,10); return (!inicioRel || d >= inicioRel) && (!fimRel || d <= fimRel); });
   let totalFat = 0, totalDesc = 0, totalCusto = 0;
   const porForma = {}, porUsuario = {};
 
-  DB.vendas.forEach(v => {
+  vendasFiltradas.forEach(v => {
     totalFat  += (v.totalFinal || v.total || 0);
     totalDesc += ((v.totalOriginal || v.totalFinal || v.total || 0) - (v.totalFinal || v.total || 0));
     const forma = v.formaPagamento || 'Outro';
@@ -2231,7 +2256,7 @@ function renderRelatorios() {
     porUsuario[v.usuario].total += (v.totalFinal || v.total || 0);
     (v.itens || []).forEach(i => {
       const prod = DB.produtos.find(p => p.codigo === i.codigo);
-      if (prod) totalCusto += (prod.precoCusto || prod.custo || 0) * i.qtd;
+      if (prod) totalCusto += Number(i.custoUnit || i.custo_unitario || prod?.precoCusto || prod?.custo || 0) * Number(i.qtd || i.quantidade || 0);
     });
   });
   const lucro = totalFat - totalCusto;
@@ -2242,11 +2267,12 @@ function renderRelatorios() {
     .sort((a, b) => b.margem - a.margem);
 
   return `
+  <div class="card" style="margin-bottom:16px"><div class="card-title">Período do relatório</div><div class="form-row"><div class="form-group"><label class="form-label">De</label><input class="form-control" type="date" value="${inicioRel}" onchange="estado.relInicio=this.value;renderPagina()"></div><div class="form-group"><label class="form-label">Até</label><input class="form-control" type="date" value="${fimRel}" onchange="estado.relFim=this.value;renderPagina()"></div></div><small style="color:var(--text-3)">Os indicadores abaixo consideram ${vendasFiltradas.length} venda(s) no período selecionado. Sem datas, o período é todo o histórico carregado.</small></div>
   <div class="summary-row">
     <div class="summary-item"><div class="s-value">${fmt(totalFat)}</div><div class="s-label">💰 Faturamento Total</div></div>
     <div class="summary-item"><div class="s-value">${fmt(totalCusto)}</div><div class="s-label">📦 Custo Total</div></div>
     <div class="summary-item"><div class="s-value" style="color:${lucro>=0?'var(--success)':'var(--danger)'}">${fmt(lucro)}</div><div class="s-label">📈 Lucro</div></div>
-    <div class="summary-item"><div class="s-value">${DB.vendas.length}</div><div class="s-label">🧾 Total Vendas</div></div>
+    <div class="summary-item"><div class="s-value">${DB.vendas.length}</div><div class="s-label">🧾 Vendas no período</div></div>
   </div>
 
   <div class="grid-2">
@@ -2294,7 +2320,7 @@ function renderRelatorios() {
       <table class="table">
         <thead><tr><th>#</th><th>Data</th><th>Funcionário</th><th>Itens</th><th>Desc.</th><th>Total</th><th>Pagamento</th></tr></thead>
         <tbody>
-          ${DB.vendas.slice().reverse().slice(0,30).map(v => `
+          ${vendasFiltradas.slice().reverse().slice(0,30).map(v => `
             <tr>
               <td style="font-family:var(--mono);font-size:12px">#${v.id}</td>
               <td style="white-space:nowrap">${new Date(v.data).toLocaleString('pt-BR')}</td>
@@ -2437,7 +2463,7 @@ function exportExcel() {
   const totalVendas = vendas.reduce((s, v) => s + Number(v.totalFinal || v.total || 0), 0);
   const totalCusto = vendas.reduce((s, v) => s + (v.itens || []).reduce((si, i) => {
     const p = DB.produtos.find(prod => prod.codigo === i.codigo || prod.id === i.produto_id);
-    return si + custoProduto(p || {}) * Number(i.qtd || i.quantidade || 0);
+    return si + Number(i.custoUnit || i.custo_unitario || custoProduto(p || {})) * Number(i.qtd || i.quantidade || 0);
   }, 0), 0);
   const totalEntradas = movimentos.filter(m => m.tipo === 'entrada').reduce((s, m) => s + Number(m.quantidade || 0), 0);
   const totalSaidas = movimentos.filter(m => m.tipo === 'saida').reduce((s, m) => s + Number(m.quantidade || 0), 0);
@@ -2475,7 +2501,7 @@ function exportExcel() {
 
   const vendasData = vendas.flatMap(v => (v.itens || []).map(i => ({
     'Venda ID': v.id, Data: new Date(v.data).toLocaleString('pt-BR'), Funcionário: v.usuario || '', Código: i.codigo || '',
-    Produto: i.nome || '', Quantidade: Number(i.qtd || i.quantidade || 0), 'Preço unitário': Number(i.precoUnit || i.preco_unitario || 0),
+    Produto: i.nome || '', Quantidade: Number(i.qtd || i.quantidade || 0), 'Preço unitário': Number(i.precoUnit || i.preco_unitario || 0), 'Custo unitário histórico': Number(i.custoUnit || i.custo_unitario || 0),
     Total: Number(i.total || 0), 'Total da venda': Number(v.totalFinal || v.total || 0), Pagamento: v.formaPagamento || ''
   })));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(vendasData), 'Vendas');
@@ -2531,6 +2557,7 @@ document.addEventListener('keydown', e => {
 /* =============================================
    START
    ============================================= */
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 init();
 </script>
 </body>
