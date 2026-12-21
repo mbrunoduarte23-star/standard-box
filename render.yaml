@@ -37,3 +37,23 @@ services:
         value: Administrador
       - key: BOX_SEED_PASSWORD
         sync: false
+      - key: BOX_PLATFORM_LOGIN
+        sync: false
+      - key: BOX_PLATFORM_PASSWORD
+        sync: false
+      - key: BOX_PLATFORM_NAME
+        sync: false
+      - key: BOX_PLATFORM_LOGIN_2
+        sync: false
+      - key: BOX_PLATFORM_PASSWORD_2
+        sync: false
+      - key: BOX_PLATFORM_NAME_2
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false

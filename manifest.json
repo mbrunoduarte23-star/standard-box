@@ -1,11 +1,18 @@
 {
   "name": "StandardBox — Gestão de Estoque e Vendas",
   "short_name": "StandardBox",
-  "description": "Sistema de gestão de estoque, vendas e caixa.",
+  "description": "Sistema de gestão comercial, estoque, caixa, PDV e atendimento WhatsApp.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#2563eb",
   "orientation": "any",
-  "icons": []
+  "icons": [
+    {
+      "src": "/assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

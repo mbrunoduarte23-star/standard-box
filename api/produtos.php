@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+
 require_once __DIR__ . '/_bootstrap.php';
 
 $usuario = exigir_login();
@@ -12,9 +13,8 @@ if ($method === 'GET') {
     $busca = texto($_GET['busca'] ?? '', 120);
     $incluirInativos = !empty($_GET['incluir_inativos']) && ($usuario['perfil'] ?? '') === 'gestor';
 
-    $sql = 'SELECT p.*, COALESCE(img.url, NULL) AS imagem_principal_url
+    $sql = 'SELECT p.*
             FROM produtos p
-            LEFT JOIN produto_imagens img ON img.produto_id = p.id AND img.principal = 1
             WHERE p.empresa_id = :empresa_id' . ($incluirInativos ? '' : ' AND p.ativo = 1');
     $params = ['empresa_id' => $empresaId];
     if ($id > 0) {
@@ -22,17 +22,53 @@ if ($method === 'GET') {
         $params['id'] = $id;
     }
     if ($busca !== '') {
-        $sql .= ' AND (p.nome LIKE :busca OR p.codigo LIKE :busca OR p.marca LIKE :busca OR p.categoria LIKE :busca)';
-        $params['busca'] = "%{$busca}%";
+        $termo = '%' . mb_strtolower($busca, 'UTF-8') . '%';
+        $sql .= ' AND (LOWER(p.nome) LIKE :b1 OR LOWER(p.codigo) LIKE :b2 OR LOWER(COALESCE(p.marca, \'\')) LIKE :b3 OR LOWER(COALESCE(p.categoria, \'\')) LIKE :b4)';
+        $params['b1'] = $termo;
+        $params['b2'] = $termo;
+        $params['b3'] = $termo;
+        $params['b4'] = $termo;
     }
     $sql .= ' ORDER BY p.nome';
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $produtos = $stmt->fetchAll();
-    $imagemStmt = $pdo->prepare('SELECT id, produto_id, url, ordem, principal, criado_em FROM produto_imagens WHERE produto_id=:produto_id ORDER BY principal DESC, ordem ASC, id ASC');
+
+    // Carrega todas as imagens em uma única consulta (elimina N+1)
+    $imagensPorProduto = [];
+    if ($produtos) {
+        $ids = array_map(static fn (array $p): int => (int) $p['id'], $produtos);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $imgStmt = $pdo->prepare("SELECT id, produto_id, url, ordem, principal, criado_em FROM produto_imagens WHERE produto_id IN ({$placeholders}) ORDER BY principal DESC, ordem ASC, id ASC");
+        $imgStmt->execute($ids);
+        foreach ($imgStmt->fetchAll() as $imagem) {
+            $pid = (int) $imagem['produto_id'];
+            $imagensPorProduto[$pid][] = [
+                'id' => (int) $imagem['id'],
+                'produto_id' => $pid,
+                'url' => (string) $imagem['url'],
+                'ordem' => (int) $imagem['ordem'],
+                'principal' => (int) $imagem['principal'],
+                'criado_em' => $imagem['criado_em'] ?? null,
+            ];
+        }
+    }
+
     foreach ($produtos as &$produto) {
-        $produto['id'] = (int) $produto['id'];
+        $pid = (int) $produto['id'];
+        $imgs = $imagensPorProduto[$pid] ?? [];
+        $principalUrl = null;
+        foreach ($imgs as $im) {
+            if ($im['principal'] === 1) {
+                $principalUrl = $im['url'];
+                break;
+            }
+        }
+        if ($principalUrl === null && isset($imgs[0])) {
+            $principalUrl = $imgs[0]['url'];
+        }
+        $produto['id'] = $pid;
         $produto['empresa_id'] = (int) $produto['empresa_id'];
         $produto['ativo'] = (int) $produto['ativo'];
         $produto['preco_custo'] = (float) $produto['preco_custo'];
@@ -41,14 +77,8 @@ if ($method === 'GET') {
         $produto['estoque_minimo'] = (float) $produto['estoque_minimo'];
         $produto['lote'] = (string) ($produto['lote'] ?? '');
         $produto['data_vencimento'] = $produto['data_vencimento'] ?: null;
-        $imagemStmt->execute(['produto_id' => $produto['id']]);
-        $produto['imagens'] = array_map(static function (array $imagem): array {
-            $imagem['id'] = (int) $imagem['id'];
-            $imagem['produto_id'] = (int) $imagem['produto_id'];
-            $imagem['ordem'] = (int) $imagem['ordem'];
-            $imagem['principal'] = (int) $imagem['principal'];
-            return $imagem;
-        }, $imagemStmt->fetchAll());
+        $produto['imagem_principal_url'] = $principalUrl;
+        $produto['imagens'] = $imgs;
     }
     unset($produto);
     json_response(['ok' => true, 'produtos' => $produtos]);
@@ -57,11 +87,41 @@ if ($method === 'GET') {
 if ($method === 'POST') {
     exigir_gestor();
     $body = request_json();
+    $empresaId = empresa_id_autorizada($usuario, $body['empresa_id'] ?? $_GET['empresa_id'] ?? null);
+    $acao = texto($body['acao'] ?? '', 40);
+
+    // Renomeação em massa atômica de marca ou categoria
+    if ($acao === 'renomear_classificacao') {
+        $campo = texto($body['campo'] ?? '', 20);
+        $antigo = texto($body['antigo'] ?? '', 120);
+        $novo = texto($body['novo'] ?? '', 120);
+        if (!in_array($campo, ['marca', 'categoria'], true) || $antigo === '' || $novo === '' || $antigo === $novo) {
+            json_response(['ok' => false, 'mensagem' => 'Informe campo, valor atual e novo valor válidos.'], 422);
+        }
+        $sql = $campo === 'marca'
+            ? 'UPDATE produtos SET marca=:novo, atualizado_em=CURRENT_TIMESTAMP WHERE empresa_id=:empresa_id AND marca=:antigo'
+            : 'UPDATE produtos SET categoria=:novo, atualizado_em=CURRENT_TIMESTAMP WHERE empresa_id=:empresa_id AND categoria=:antigo';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute(['novo' => $novo, 'empresa_id' => $empresaId, 'antigo' => $antigo]);
+        $afetados = $stmt->rowCount();
+        registrar_auditoria($usuario, 'CLASSIFICACAO_RENOMEADA', 'produto', null, ['campo' => $campo, 'antigo' => $antigo, 'novo' => $novo, 'afetados' => $afetados]);
+        json_response(['ok' => true, 'afetados' => $afetados]);
+    }
+
     $id = (int) ($body['id'] ?? 0);
     $codigo = texto($body['codigo'] ?? '', 80);
     $nome = texto($body['nome'] ?? '', 180);
     if ($codigo === '' || $nome === '') {
         json_response(['ok' => false, 'mensagem' => 'Código e nome são obrigatórios.'], 422);
+    }
+
+    $validadeRaw = trim((string) ($body['data_vencimento'] ?? ''));
+    $dataVencimento = null;
+    if ($validadeRaw !== '') {
+        $dataVencimento = box_parse_date($validadeRaw);
+        if ($dataVencimento === null) {
+            json_response(['ok' => false, 'mensagem' => 'Data de vencimento inválida. Use AAAA-MM-DD ou DD/MM/AAAA.'], 422);
+        }
     }
 
     $dados = [
@@ -70,43 +130,87 @@ if ($method === 'POST') {
         'nome' => $nome,
         'marca' => texto($body['marca'] ?? '', 120),
         'categoria' => texto($body['categoria'] ?? '', 120),
-        'preco_custo' => max(0, (float) ($body['preco_custo'] ?? 0)),
-        'preco_venda' => max(0, (float) ($body['preco_venda'] ?? 0)),
-        'estoque_atual' => (float) ($body['estoque_atual'] ?? 0),
-        'estoque_minimo' => max(0, (float) ($body['estoque_minimo'] ?? 0)),
+        'preco_custo' => max(0.0, (float) ($body['preco_custo'] ?? 0)),
+        'preco_venda' => max(0.0, (float) ($body['preco_venda'] ?? 0)),
+        'estoque_minimo' => max(0.0, (float) ($body['estoque_minimo'] ?? 0)),
         'unidade' => texto($body['unidade'] ?? 'un', 20) ?: 'un',
         'descricao' => texto($body['descricao'] ?? '', 5000),
         'beneficios' => texto($body['beneficios'] ?? '', 5000),
         'observacoes' => texto($body['observacoes'] ?? '', 5000),
         'lote' => texto($body['lote'] ?? '', 120),
-        'data_vencimento' => texto($body['data_vencimento'] ?? '', 10) ?: null,
-        'ativo' => !empty($body['ativo']) ? 1 : 0,
+        'data_vencimento' => $dataVencimento,
+        'ativo' => !isset($body['ativo']) || !empty($body['ativo']) ? 1 : 0,
     ];
 
-    if ($id > 0) {
-        $stmt = $pdo->prepare('UPDATE produtos SET codigo=:codigo, nome=:nome, marca=:marca, categoria=:categoria,
-            preco_custo=:preco_custo, preco_venda=:preco_venda, estoque_atual=:estoque_atual,
-            estoque_minimo=:estoque_minimo, unidade=:unidade, descricao=:descricao, beneficios=:beneficios,
-            observacoes=:observacoes, lote=:lote, data_vencimento=:data_vencimento, ativo=:ativo
-            WHERE id=:id AND empresa_id=:empresa_id');
-        $stmt->execute($dados + ['id' => $id]);
-        if ($stmt->rowCount() === 0) {
-            $check = $pdo->prepare('SELECT id FROM produtos WHERE id=:id AND empresa_id=:empresa_id');
-            $check->execute(['id' => $id, 'empresa_id' => $empresaId]);
-            if (!$check->fetch()) json_response(['ok' => false, 'mensagem' => 'Produto não encontrado.'], 404);
-        }
-        registrar_auditoria($usuario, $id > 0 ? 'PRODUTO_EDITADO' : 'PRODUTO_CRIADO', 'produto', $id, ['codigo'=>$codigo]);
-        json_response(['ok' => true, 'id' => $id, 'codigo' => $codigo]);
-    }
-
     try {
-        $stmt = $pdo->prepare('INSERT INTO produtos
-            (empresa_id, codigo, nome, marca, categoria, preco_custo, preco_venda, estoque_atual, estoque_minimo, unidade, descricao, beneficios, observacoes, lote, data_vencimento, ativo)
-            VALUES (:empresa_id, :codigo, :nome, :marca, :categoria, :preco_custo, :preco_venda, :estoque_atual, :estoque_minimo, :unidade, :descricao, :beneficios, :observacoes, :lote, :data_vencimento, :ativo)');
-        $stmt->execute($dados);
-        json_response(['ok' => true, 'id' => (int) $pdo->lastInsertId(), 'codigo' => $codigo], 201);
+        if ($id > 0) {
+            $pdo->beginTransaction();
+            $check = $pdo->prepare('SELECT id, estoque_atual FROM produtos WHERE id=:id AND empresa_id=:empresa_id' . box_for_update());
+            $check->execute(['id' => $id, 'empresa_id' => $empresaId]);
+            $atual = $check->fetch();
+            if (!$atual) {
+                $pdo->rollBack();
+                json_response(['ok' => false, 'mensagem' => 'Produto não encontrado.'], 404);
+            }
+
+            // Só altera estoque_atual na edição se explicitamente solicitado, registrando movimentação auditável
+            $alterarEstoque = array_key_exists('ajustar_estoque', $body) && !empty($body['ajustar_estoque']) && array_key_exists('estoque_atual', $body);
+            $novoEstoque = $alterarEstoque ? max(0.0, (float) $body['estoque_atual']) : (float) $atual['estoque_atual'];
+
+            $stmt = $pdo->prepare(
+                'UPDATE produtos SET codigo=:codigo, nome=:nome, marca=:marca, categoria=:categoria,
+                 preco_custo=:preco_custo, preco_venda=:preco_venda, estoque_atual=:estoque_atual,
+                 estoque_minimo=:estoque_minimo, unidade=:unidade, descricao=:descricao, beneficios=:beneficios,
+                 observacoes=:observacoes, lote=:lote, data_vencimento=:data_vencimento, ativo=:ativo,
+                 atualizado_em=CURRENT_TIMESTAMP
+                 WHERE id=:id AND empresa_id=:empresa_id'
+            );
+            $stmt->execute($dados + ['estoque_atual' => $novoEstoque, 'id' => $id]);
+
+            if ($alterarEstoque && abs($novoEstoque - (float) $atual['estoque_atual']) > 0.0001) {
+                $pdo->prepare('INSERT INTO movimentacoes_estoque (empresa_id, produto_id, usuario_id, tipo, quantidade, motivo) VALUES (:empresa_id,:produto_id,:usuario_id,:tipo,:quantidade,:motivo)')
+                    ->execute([
+                        'empresa_id' => $empresaId,
+                        'produto_id' => $id,
+                        'usuario_id' => $usuario['id'],
+                        'tipo' => 'ajuste',
+                        'quantidade' => $novoEstoque,
+                        'motivo' => 'Ajuste via edição de produto (anterior: ' . (float) $atual['estoque_atual'] . ')',
+                    ]);
+            }
+            $pdo->commit();
+            registrar_auditoria($usuario, 'PRODUTO_EDITADO', 'produto', $id, ['codigo' => $codigo, 'estoque_ajustado' => $alterarEstoque]);
+            json_response(['ok' => true, 'id' => $id, 'codigo' => $codigo, 'estoque_atual' => $novoEstoque]);
+        }
+
+        $estoqueInicial = max(0.0, (float) ($body['estoque_atual'] ?? 0));
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare(
+            'INSERT INTO produtos
+             (empresa_id, codigo, nome, marca, categoria, preco_custo, preco_venda, estoque_atual, estoque_minimo, unidade, descricao, beneficios, observacoes, lote, data_vencimento, ativo)
+             VALUES (:empresa_id, :codigo, :nome, :marca, :categoria, :preco_custo, :preco_venda, :estoque_atual, :estoque_minimo, :unidade, :descricao, :beneficios, :observacoes, :lote, :data_vencimento, :ativo)'
+        );
+        $stmt->execute($dados + ['estoque_atual' => $estoqueInicial]);
+        $novoId = (int) $pdo->lastInsertId();
+        if ($estoqueInicial > 0) {
+            $pdo->prepare('INSERT INTO movimentacoes_estoque (empresa_id, produto_id, usuario_id, tipo, quantidade, motivo) VALUES (:empresa_id,:produto_id,:usuario_id,:tipo,:quantidade,:motivo)')
+                ->execute([
+                    'empresa_id' => $empresaId,
+                    'produto_id' => $novoId,
+                    'usuario_id' => $usuario['id'],
+                    'tipo' => 'entrada',
+                    'quantidade' => $estoqueInicial,
+                    'motivo' => 'Estoque inicial no cadastro',
+                ]);
+        }
+        $pdo->commit();
+        registrar_auditoria($usuario, 'PRODUTO_CRIADO', 'produto', $novoId, ['codigo' => $codigo, 'estoque_inicial' => $estoqueInicial]);
+        json_response(['ok' => true, 'id' => $novoId, 'codigo' => $codigo, 'estoque_atual' => $estoqueInicial], 201);
     } catch (PDOException $e) {
-        if ($e->getCode() === '23000') {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if (box_is_unique_violation($e)) {
             json_response(['ok' => false, 'mensagem' => 'Já existe um produto com este código nesta empresa.'], 409);
         }
         throw $e;
@@ -116,10 +220,15 @@ if ($method === 'POST') {
 if ($method === 'DELETE') {
     exigir_gestor();
     $id = (int) ($_GET['id'] ?? 0);
-    if ($id <= 0) json_response(['ok' => false, 'mensagem' => 'Produto inválido.'], 422);
-    $stmt = $pdo->prepare('UPDATE produtos SET ativo = 0 WHERE id = :id AND empresa_id = :empresa_id');
+    if ($id <= 0) {
+        json_response(['ok' => false, 'mensagem' => 'Produto inválido.'], 422);
+    }
+    $stmt = $pdo->prepare('UPDATE produtos SET ativo = 0, atualizado_em = CURRENT_TIMESTAMP WHERE id = :id AND empresa_id = :empresa_id');
     $stmt->execute(['id' => $id, 'empresa_id' => $empresaId]);
-    if ($stmt->rowCount() === 0) json_response(['ok' => false, 'mensagem' => 'Produto não encontrado.'], 404);
+    if ($stmt->rowCount() === 0) {
+        json_response(['ok' => false, 'mensagem' => 'Produto não encontrado.'], 404);
+    }
+    registrar_auditoria($usuario, 'PRODUTO_DESATIVADO', 'produto', $id);
     json_response(['ok' => true]);
 }
 

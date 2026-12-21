@@ -1,12 +1,279 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StandardBox — Painel da Plataforma</title>
-<style>
-:root{--bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--primary:#2563eb;--danger:#dc2626;--success:#16a34a;--warning:#d97706;--border:#e2e8f0}*{box-sizing:border-box}body{margin:0;font:14px system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);background:var(--bg)}button,input,select,textarea{font:inherit}.hidden{display:none!important}.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#eff6ff,#ecfeff)}.box{width:min(430px,100%);background:#fff;border:1px solid var(--border);border-radius:18px;padding:32px;box-shadow:0 18px 50px #0f172a18}.brand{font-size:24px;font-weight:800;margin-bottom:5px}.subtitle{color:var(--muted);margin:0 0 25px}.field{display:grid;gap:6px;margin:14px 0}.field label{font-weight:650;font-size:13px}.field input,.field select,.field textarea{border:1px solid var(--border);border-radius:9px;padding:11px;background:#fff}.btn{border:0;border-radius:9px;padding:10px 14px;font-weight:700;cursor:pointer}.primary{background:var(--primary);color:#fff}.outline{background:#fff;border:1px solid var(--border);color:var(--text)}.danger{background:#fee2e2;color:#991b1b}.top{background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:16px 26px}.top small{color:#94a3b8}.main{max-width:1400px;margin:auto;padding:26px}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}.metric{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:17px}.metric b{font-size:25px;display:block;margin-top:5px}.metric span{color:var(--muted);font-size:12px}.panel{background:#fff;border:1px solid var(--border);border-radius:13px;padding:18px;margin-top:20px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}.panel h2{font-size:16px;margin:0}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:950px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--border);vertical-align:middle}th{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.04em}.badge{display:inline-flex;padding:4px 8px;border-radius:999px;font-size:11px;font-weight:700}.ok{background:#dcfce7;color:#166534}.off{background:#fee2e2;color:#991b1b}.soon{background:#fef3c7;color:#92400e}.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px}.actions{display:flex;gap:7px;flex-wrap:wrap}.alert{padding:10px 12px;border-radius:9px;background:#fee2e2;color:#991b1b;margin-bottom:12px}.toast{position:fixed;right:20px;bottom:20px;background:#0f172a;color:#fff;padding:12px 15px;border-radius:9px;display:none}.toast.show{display:block}@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.main{padding:14px}.grid{grid-template-columns:1fr}.box{padding:24px}.form-grid{grid-template-columns:1fr}}
-</style></head><body>
-<section id="login" class="login"><form class="box" onsubmit="entrar(event)"><div class="brand">📦 StandardBox</div><p class="subtitle">Painel interno da plataforma</p><div id="login-msg"></div><div class="field"><label>Login do operador</label><input id="login-user" autocomplete="username" required></div><div class="field"><label>Senha</label><input id="login-pass" type="password" autocomplete="current-password" required></div><button class="btn primary" style="width:100%">Entrar no painel</button><p style="color:var(--muted);font-size:12px;margin-top:18px">Acesso exclusivo da equipe StandardBox.</p></form></section>
-<section id="app" class="hidden"><header class="top"><div><strong>StandardBox · Plataforma</strong><br><small id="operator"></small></div><button class="btn outline" onclick="sair()">Sair / ir ao BOX</button></header><main class="main"><div class="panel-head"><div><h1 style="margin:0;font-size:23px">Visão geral dos clientes</h1><span style="color:var(--muted)">Contratos, utilização e situação comercial de cada empresa.</span></div><button class="btn primary" onclick="novoCliente()">+ Novo cliente</button></div><div id="metrics" class="grid"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 0"><button class="btn primary" onclick="ativarAba('clientes')">Clientes</button><button class="btn outline" onclick="ativarAba('solicitacoes')">Solicitações de acesso <span id="solicitacoes-count"></span></button><button class="btn outline" onclick="ativarAba('usuarios')">Usuários e senhas</button></div><div id="aba-clientes"><div class="panel"><div class="panel-head"><h2>Clientes e contratos</h2><input id="filtro" placeholder="Buscar cliente..." oninput="renderTabela()" style="border:1px solid var(--border);border-radius:8px;padding:9px;min-width:230px"></div><div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Status</th><th>Plano</th><th>Mensalidade</th><th>Vencimento</th><th>Uso</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody id="clientes"></tbody></table></div></div></div><div id="aba-solicitacoes" class="hidden"><div class="panel"><div class="panel-head"><h2>Solicitações de primeiro acesso</h2><button class="btn outline" onclick="carregarSolicitacoes()">Atualizar</button></div><p style="color:var(--muted)">As solicitações enviadas pela tela de login aparecem aqui para conferência e cadastro no BOX.</p><div class="table-wrap"><table><thead><tr><th>Solicitante</th><th>Contato</th><th>Empresa</th><th>Cargo</th><th>Data</th><th>Status</th><th>Ações</th></tr></thead><tbody id="solicitacoes"></tbody></table></div></div></div><div id="aba-usuarios" class="hidden"><div class="panel"><div class="panel-head"><div><h2>Usuários e redefinição de senhas</h2><span style="color:var(--muted)">A equipe da plataforma pode trocar a senha de qualquer usuário, inclusive gestores.</span></div><select id="u-empresa" onchange="carregarUsuariosEmpresa()" style="border:1px solid var(--border);border-radius:8px;padding:9px;min-width:260px"><option value="">Selecione uma empresa</option></select></div><div class="table-wrap"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Status</th><th>Ação</th></tr></thead><tbody id="usuarios-plataforma"><tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px">Selecione uma empresa.</td></tr></tbody></table></div></div></div></main></section><div id="modal" class="login hidden" style="position:fixed;inset:0;background:#0f172a88"><form class="box" onsubmit="salvarCliente(event)"><div class="panel-head"><h2 id="modal-title">Novo cliente</h2><button type="button" class="btn outline" onclick="fecharModal()">×</button></div><input id="c-id" type="hidden"><div class="form-grid"><div class="field"><label>Nome da empresa *</label><input id="c-nome" required></div><div class="field"><label>Plano</label><select id="c-plano"><option value="essencial">Essencial</option><option value="profissional">Profissional</option><option value="premium">Premium</option><option value="personalizado">Personalizado</option></select></div><div class="field"><label>E-mail</label><input id="c-email" type="email"></div><div class="field"><label>Telefone</label><input id="c-telefone"></div><div class="field"><label>Documento</label><input id="c-documento"></div><div class="field"><label>Valor mensal (R$)</label><input id="c-valor" type="number" min="0" step="0.01"></div><div class="field"><label>Início do contrato</label><input id="c-inicio" type="date"></div><div class="field"><label>Vencimento mensal</label><input id="c-vencimento" type="date"></div></div><div class="field"><label>Observações</label><textarea id="c-obs" rows="3"></textarea></div><label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input id="c-ativo" type="checkbox" checked> Cliente ativo</label><button class="btn primary" style="width:100%">Salvar cliente</button></form></div><div id="toast" class="toast"></div>
-<script>
-'use strict';let dados={clientes:[],metricas:{},operador:null};const $=id=>document.getElementById(id);function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}function moeda(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}function data(v){return v?new Date(`${String(v).slice(0,10)}T12:00:00`).toLocaleDateString('pt-BR'):'—';}function aviso(m){$('toast').textContent=m;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}async function api(url,opt){const r=await fetch(url,{credentials:'include',...opt});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw Error(d.mensagem||'Falha na comunicação');return d}async function entrar(e){e.preventDefault();$('login-msg').innerHTML='';try{const d=await api('/api/plataforma/login.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:$('login-user').value,senha:$('login-pass').value})});dados.operador=d.operador;mostrarApp();await carregar();}catch(x){$('login-msg').innerHTML=`<div class="alert">${esc(x.message)}</div>`}}async function iniciar(){try{const d=await api('/api/plataforma/sessao.php');dados.operador=d.operador;mostrarApp();await carregar()}catch(e){}}function mostrarApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('operator').textContent=`Operador: ${dados.operador.nome}`}$('app').classList.add('hidden');async function carregar(){const d=await api('/api/plataforma/dashboard.php');dados.clientes=d.clientes;dados.metricas=d.metricas;renderMetricas();renderTabela();preencherEmpresasUsuarios();await carregarSolicitacoes()}function renderMetricas(){const m=dados.metricas;$('metrics').innerHTML=[['Clientes',m.clientes_total],['Ativos',m.clientes_ativos],['Vencem em 30 dias',m.contratos_vencendo],['MRR contratado',moeda(m.mrr)],['Vendas dos clientes · 30d',moeda(m.vendas_30d)]].map(x=>`<div class="metric"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}function renderTabela(){const q=($('filtro').value||'').toLowerCase();const lista=dados.clientes.filter(c=>String(c.nome).toLowerCase().includes(q));$('clientes').innerHTML=lista.map(c=>{const cs=c.contrato_status;const badge=cs==='vencido'?'<span class="badge off">Vencido</span>':cs==='vence_em_breve'?'<span class="badge soon">Vence em breve</span>':cs==='vigente'?'<span class="badge ok">Vigente</span>':'<span class="badge soon">Sem contrato</span>';return `<tr><td><strong>${esc(c.nome)}</strong><br><small style="color:var(--muted)">${esc(c.email_contato||c.telefone_contato||'Sem contato')}</small></td><td>${c.ativo?'<span class="badge ok">Ativo</span>':'<span class="badge off">Suspenso</span>'}<br>${badge}</td><td>${esc(c.plano||'—')}</td><td>${moeda(c.valor_mensal)}</td><td>${data(c.contrato_vencimento)}</td><td>${c.usuarios_total} usuários · ${c.produtos_total} produtos<br><small style="color:var(--muted)">${moeda(c.vendas_30d)} em vendas/30d</small></td><td>${data(c.ultimo_acesso)}</td><td><div class="actions"><button class="btn outline" onclick="editar(${c.id})">Editar</button><button class="btn ${c.ativo?'danger':'primary'}" onclick="alternar(${c.id},${c.ativo?0:1})">${c.ativo?'Suspender':'Reativar'}</button></div></td></tr>`}).join('')||'<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">Nenhum cliente encontrado.</td></tr>'}function limpar(){['c-id','c-nome','c-email','c-telefone','c-documento','c-valor','c-inicio','c-vencimento','c-obs'].forEach(i=>$(i).value='');$('c-plano').value='essencial';$('c-ativo').checked=true}function novoCliente(){limpar();$('modal-title').textContent='Novo cliente';$('modal').classList.remove('hidden')}function editar(id){const c=dados.clientes.find(x=>x.id===id);if(!c)return;$('c-id').value=c.id;$('c-nome').value=c.nome||'';$('c-email').value=c.email_contato||'';$('c-telefone').value=c.telefone_contato||'';$('c-documento').value=c.documento||'';$('c-plano').value=c.plano||'essencial';$('c-valor').value=c.valor_mensal||0;$('c-inicio').value=String(c.contrato_inicio||'').slice(0,10);$('c-vencimento').value=String(c.contrato_vencimento||'').slice(0,10);$('c-obs').value=c.observacoes||'';$('c-ativo').checked=!!c.ativo;$('modal-title').textContent='Editar cliente';$('modal').classList.remove('hidden')}function fecharModal(){$('modal').classList.add('hidden')}async function salvarCliente(e){e.preventDefault();const b={id:Number($('c-id').value||0),nome:$('c-nome').value,email_contato:$('c-email').value,telefone_contato:$('c-telefone').value,documento:$('c-documento').value,plano:$('c-plano').value,valor_mensal:Number($('c-valor').value||0),contrato_inicio:$('c-inicio').value,contrato_vencimento:$('c-vencimento').value,observacoes:$('c-obs').value,ativo:$('c-ativo').checked?1:0};try{await api('/api/plataforma/clientes.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});fecharModal();await carregar();aviso('Cliente salvo com sucesso.')}catch(x){aviso(x.message)}}async function alternar(id,ativo){const c=dados.clientes.find(x=>x.id===id);if(!confirm(`${ativo?'Reativar':'Suspender'} ${c?.nome||'cliente'}?`))return;try{await api('/api/plataforma/clientes.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,nome:c.nome,ativo,email_contato:c.email_contato,telefone_contato:c.telefone_contato,documento:c.documento,plano:c.plano,valor_mensal:c.valor_mensal,contrato_inicio:c.contrato_inicio,contrato_vencimento:c.contrato_vencimento,observacoes:c.observacoes})});await carregar();aviso('Status atualizado.')}catch(x){aviso(x.message)}}function ativarAba(nome){['clientes','solicitacoes','usuarios'].forEach(x=>document.getElementById('aba-'+x).classList.toggle('hidden',x!==nome));if(nome==='solicitacoes')carregarSolicitacoes();if(nome==='usuarios')preencherEmpresasUsuarios()}async function carregarSolicitacoes(){try{const d=await api('/api/plataforma/solicitacoes.php');dados.solicitacoes=d.solicitacoes||[];renderSolicitacoes()}catch(e){aviso(e.message)}}function renderSolicitacoes(){const lista=dados.solicitacoes||[];const pendentes=lista.filter(x=>x.status==='pendente').length;$('solicitacoes-count').textContent=pendentes?`(${pendentes})`:'';$('solicitacoes').innerHTML=lista.map(x=>`<tr><td><strong>${esc(x.nome)}</strong><br><small style="color:var(--muted)">${esc(x.email)}</small></td><td>${esc(x.telefone)}</td><td>${esc(x.empresa)}</td><td>${esc(x.cargo)}</td><td>${data(x.criado_em)}</td><td><span class="badge ${x.status==='pendente'?'soon':x.status==='atendida'?'ok':'off'}">${esc(x.status)}</span></td><td><div class="actions"><button class="btn primary" onclick="prepararCadastroSolicitante(${x.id})">Abrir cadastro</button><button class="btn outline" onclick="atualizarSolicitacao(${x.id},'atendida')">Atendida</button><button class="btn outline" onclick="atualizarSolicitacao(${x.id},'arquivada')">Arquivar</button></div></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">Nenhuma solicitação registrada.</td></tr>'}function prepararCadastroSolicitante(id){const x=(dados.solicitacoes||[]).find(v=>v.id===id);if(!x)return;ativarAba('clientes');novoCliente();$('c-nome').value=x.empresa||'';$('c-email').value=x.email||'';$('c-telefone').value=x.telefone||'';$('c-obs').value=`Solicitante: ${x.nome} | Cargo: ${x.cargo}`;aviso('Dados carregados no cadastro de cliente.')}async function atualizarSolicitacao(id,status){try{await api('/api/plataforma/solicitacoes.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,status})});await carregarSolicitacoes();aviso('Solicitação atualizada.')}catch(e){aviso(e.message)}}function preencherEmpresasUsuarios(){const sel=$('u-empresa');if(!sel)return;const atual=sel.value;sel.innerHTML='<option value="">Selecione uma empresa</option>'+dados.clientes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('');if(atual)sel.value=atual}async function carregarUsuariosEmpresa(){const empresa=$('u-empresa').value;if(!empresa){$('usuarios-plataforma').innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px">Selecione uma empresa.</td></tr>';return}try{const d=await api('/api/plataforma/usuarios.php?empresa_id='+encodeURIComponent(empresa));$('usuarios-plataforma').innerHTML=(d.usuarios||[]).map(u=>`<tr><td>${esc(u.nome)}</td><td>${esc(u.login)}</td><td><span class="badge ${u.perfil==='gestor'?'soon':'ok'}">${esc(u.perfil)}</span></td><td>${u.ativo?'<span class="badge ok">Ativo</span>':'<span class="badge off">Inativo</span>'}</td><td><button class="btn outline" onclick="trocarSenha(${u.id},${JSON.stringify(u.nome)})">Trocar senha</button></td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px">Nenhum usuário.</td></tr>'}catch(e){aviso(e.message)}}async function trocarSenha(id,nome){const senha=prompt(`Nova senha para ${nome}. Use 10+ caracteres, maiúscula, minúscula e número:`);if(senha===null)return;const confirmacao=prompt('Digite a nova senha novamente:');if(senha!==confirmacao){aviso('As senhas não conferem.');return}try{await api('/api/plataforma/usuarios.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,senha})});aviso('Senha redefinida com sucesso.');}catch(e){aviso(e.message)}}async function sair(){await fetch('/api/plataforma/logout.php',{method:'POST',credentials:'include'});location.href='/'}iniciar();
-</script></body></html>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>StandardBox — Painel da Plataforma</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg">
+  <link rel="stylesheet" href="/assets/css/painel.css">
+</head>
+<body>
+  <section id="login" class="login">
+    <form id="form-login-plataforma" class="box narrow">
+      <div class="brand">📦 StandardBox</div>
+      <p class="subtitle">Painel interno da plataforma</p>
+      <div id="login-msg"></div>
+      <div class="field">
+        <label for="login-user">Login do operador</label>
+        <input id="login-user" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="login-pass">Senha</label>
+        <input id="login-pass" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn primary" style="width:100%" type="submit">Entrar no painel</button>
+      <p style="color:var(--muted);font-size:12px;margin-top:18px">Acesso exclusivo da equipe StandardBox.</p>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <header class="top">
+      <div>
+        <strong>StandardBox · Plataforma</strong><br>
+        <small id="operator"></small>
+      </div>
+      <button id="btn-sair" class="btn outline" type="button">Sair / ir ao BOX</button>
+    </header>
+
+    <main class="main">
+      <div class="panel-head">
+        <div>
+          <h1 style="margin:0;font-size:23px">Visão geral dos clientes</h1>
+          <span style="color:var(--muted)">Contratos, utilização, cobranças e gestão segura de acessos.</span>
+        </div>
+        <button id="btn-novo-cliente" class="btn primary" type="button">+ Novo cliente</button>
+      </div>
+
+      <div id="metrics" class="grid"></div>
+
+      <div class="tabs">
+        <button id="tab-btn-clientes" class="btn primary" type="button">Clientes</button>
+        <button id="tab-btn-solicitacoes" class="btn outline" type="button">Solicitações de acesso <span id="solicitacoes-count"></span></button>
+        <button id="tab-btn-usuarios" class="btn outline" type="button">Usuários e senhas</button>
+        <button id="tab-btn-faturas" class="btn outline" type="button">Faturas e cobrança <span id="faturas-count"></span></button>
+      </div>
+
+      <div id="aba-clientes">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Clientes e contratos</h2>
+            <input id="filtro" placeholder="Buscar cliente ou código..." style="border:1px solid var(--border);border-radius:8px;padding:9px;min-width:240px">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cliente / Código</th>
+                  <th>Status</th>
+                  <th>Plano</th>
+                  <th>Mensalidade</th>
+                  <th>Vencimento</th>
+                  <th>Uso</th>
+                  <th>Último acesso</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="clientes"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="aba-solicitacoes" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Solicitações de primeiro acesso</h2>
+            <button id="btn-atualizar-solicitacoes" class="btn outline" type="button">Atualizar</button>
+          </div>
+          <p style="color:var(--muted)">As solicitações enviadas pela tela de login aparecem aqui para conferência e onboarding completo no BOX.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Solicitante</th>
+                  <th>Contato</th>
+                  <th>Empresa</th>
+                  <th>Cargo</th>
+                  <th>Data</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="solicitacoes"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="aba-usuarios" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Usuários e redefinição de senhas</h2>
+              <span style="color:var(--muted)">Crie gestores/funcionários, desative acessos ou redefina senhas encerrando sessões antigas.</span>
+            </div>
+            <div class="actions">
+              <select id="u-empresa" style="border:1px solid var(--border);border-radius:8px;padding:9px;min-width:260px">
+                <option value="">Selecione uma empresa</option>
+              </select>
+              <button id="btn-novo-usuario-empresa" class="btn primary" type="button" disabled>+ Novo usuário</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Login</th>
+                  <th>Perfil</th>
+                  <th>Limite Desc.</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="usuarios-plataforma">
+                <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px">Selecione uma empresa.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="aba-faturas" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Faturas e controle de mensalidades</h2>
+              <span style="color:var(--muted)">Gere cobranças do mês, registre pagamentos e acompanhe inadimplência.</span>
+            </div>
+            <div class="actions">
+              <button id="btn-gerar-faturas" class="btn outline" type="button">Gerar faturas do mês</button>
+              <button id="btn-nova-fatura" class="btn primary" type="button">+ Nova fatura</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Competência</th>
+                  <th>Valor</th>
+                  <th>Vencimento</th>
+                  <th>Status</th>
+                  <th>Pago em</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="faturas-lista"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Modal Cliente -->
+  <div id="modal-cliente" class="modal-backdrop hidden">
+    <form id="form-cliente" class="box">
+      <div class="panel-head">
+        <h2 id="modal-title">Novo cliente</h2>
+        <button type="button" class="btn outline" data-close-modal>×</button>
+      </div>
+      <input id="c-id" type="hidden">
+      <div class="form-grid">
+        <div class="field"><label for="c-nome">Nome da empresa *</label><input id="c-nome" required></div>
+        <div class="field"><label for="c-slug">Código de acesso (slug)</label><input id="c-slug" placeholder="ex: loja-exemplo (automático se vazio)"></div>
+        <div class="field"><label for="c-plano">Plano</label><select id="c-plano"><option value="essencial">Essencial</option><option value="profissional">Profissional</option><option value="premium">Premium</option><option value="personalizado">Personalizado</option></select></div>
+        <div class="field"><label for="c-valor">Valor mensal (R$)</label><input id="c-valor" type="number" min="0" step="0.01"></div>
+        <div class="field"><label for="c-email">E-mail</label><input id="c-email" type="email"></div>
+        <div class="field"><label for="c-telefone">Telefone</label><input id="c-telefone"></div>
+        <div class="field"><label for="c-documento">CPF / CNPJ</label><input id="c-documento"></div>
+        <div class="field"><label for="c-inicio">Início do contrato</label><input id="c-inicio" type="date"></div>
+        <div class="field"><label for="c-vencimento">Vencimento do contrato</label><input id="c-vencimento" type="date"></div>
+      </div>
+      <div class="field"><label for="c-obs">Observações</label><textarea id="c-obs" rows="2"></textarea></div>
+      <div id="bloco-gestor-inicial">
+        <div class="section-divider">Gestor inicial (opcional, já cria o primeiro acesso)</div>
+        <div class="form-grid">
+          <div class="field"><label for="c-gestor-nome">Nome do gestor</label><input id="c-gestor-nome" placeholder="Ex.: Maria Silva"></div>
+          <div class="field"><label for="c-gestor-login">Login do gestor</label><input id="c-gestor-login" placeholder="Ex.: maria"></div>
+        </div>
+        <div class="field"><label for="c-gestor-senha">Senha forte inicial</label><input id="c-gestor-senha" type="password" placeholder="10+ caracteres, maiúscula, minúscula e número"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input id="c-ativo" type="checkbox" checked> Cliente ativo</label>
+      <button class="btn primary" style="width:100%" type="submit">Salvar cliente</button>
+    </form>
+  </div>
+
+  <!-- Modal Trocar Senha (seguro, sem prompt em texto puro) -->
+  <div id="modal-senha" class="modal-backdrop hidden">
+    <form id="form-senha" class="box narrow">
+      <div class="panel-head">
+        <h2>Redefinir senha</h2>
+        <button type="button" class="btn outline" data-close-modal>×</button>
+      </div>
+      <p style="color:var(--muted);margin-top:0">Usuário: <strong id="s-user-nome"></strong></p>
+      <input id="s-user-id" type="hidden">
+      <div class="field"><label for="s-nova">Nova senha</label><input id="s-nova" type="password" minlength="10" required placeholder="10+ caracteres, maiúscula, minúscula e número"></div>
+      <div class="field"><label for="s-confirma">Confirmar nova senha</label><input id="s-confirma" type="password" minlength="10" required></div>
+      <button class="btn primary" style="width:100%" type="submit">Salvar nova senha</button>
+    </form>
+  </div>
+
+  <!-- Modal Novo Usuário da Empresa -->
+  <div id="modal-novo-usuario" class="modal-backdrop hidden">
+    <form id="form-novo-usuario" class="box narrow">
+      <div class="panel-head">
+        <h2>Novo usuário do cliente</h2>
+        <button type="button" class="btn outline" data-close-modal>×</button>
+      </div>
+      <input id="nu-empresa-id" type="hidden">
+      <div class="field"><label for="nu-nome">Nome completo *</label><input id="nu-nome" required></div>
+      <div class="field"><label for="nu-login">Login *</label><input id="nu-login" required></div>
+      <div class="form-grid">
+        <div class="field"><label for="nu-perfil">Perfil</label><select id="nu-perfil"><option value="gestor">Gestor</option><option value="funcionario">Funcionário</option></select></div>
+        <div class="field"><label for="nu-limite">Limite desconto (%)</label><input id="nu-limite" type="number" min="0" max="100" value="100"></div>
+      </div>
+      <div class="field"><label for="nu-senha">Senha forte *</label><input id="nu-senha" type="password" minlength="10" required placeholder="10+ caracteres, maiúscula, minúscula e número"></div>
+      <button class="btn primary" style="width:100%" type="submit">Criar usuário</button>
+    </form>
+  </div>
+
+  <!-- Modal Desempenho por Vendedor -->
+  <div id="modal-vendedores" class="modal-backdrop hidden">
+    <div class="box" style="width:min(760px,100%)">
+      <div class="panel-head">
+        <h2 id="vendedores-titulo">Vendedores</h2>
+        <button type="button" class="btn outline" data-close-modal>×</button>
+      </div>
+      <div class="table-wrap">
+        <table style="min-width:520px">
+          <thead><tr><th>Vendedor</th><th>Perfil</th><th>Status</th><th>Vendas (30d)</th><th>Faturamento (30d)</th></tr></thead>
+          <tbody id="vendedores-lista"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nova Fatura -->
+  <div id="modal-fatura" class="modal-backdrop hidden">
+    <form id="form-fatura" class="box narrow">
+      <div class="panel-head">
+        <h2>Nova fatura</h2>
+        <button type="button" class="btn outline" data-close-modal>×</button>
+      </div>
+      <div class="field"><label for="f-empresa">Cliente *</label><select id="f-empresa" required></select></div>
+      <div class="form-grid">
+        <div class="field"><label for="f-competencia">Competência *</label><input id="f-competencia" placeholder="2026-12" required></div>
+        <div class="field"><label for="f-valor">Valor (R$) *</label><input id="f-valor" type="number" step="0.01" min="0.01" required></div>
+      </div>
+      <div class="field"><label for="f-vencimento">Vencimento *</label><input id="f-vencimento" type="date" required></div>
+      <div class="field"><label for="f-obs">Observações</label><textarea id="f-obs" rows="2"></textarea></div>
+      <button class="btn primary" style="width:100%" type="submit">Registrar fatura</button>
+    </form>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/assets/js/painel.js"></script>
+</body>
+</html>

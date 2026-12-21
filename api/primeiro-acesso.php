@@ -1,15 +1,15 @@
 <?php
 declare(strict_types=1);
+
 require_once __DIR__ . '/_bootstrap.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_response(['ok' => false, 'mensagem' => 'Método não permitido.'], 405);
 }
 
-$agora = time();
-if (!empty($_SESSION['box_solicitacao_acesso_ate']) && $agora < (int) $_SESSION['box_solicitacao_acesso_ate']) {
-    json_response(['ok' => false, 'mensagem' => 'Aguarde alguns segundos antes de enviar outra solicitação.'], 429);
-}
+$ip = box_client_ip();
+$chaveRate = 'solicitacao:ip:' . $ip;
+box_rate_limit_check($chaveRate, 3, 600, 120);
 
 $body = request_json();
 $nome = texto($body['nome'] ?? '', 160);
@@ -35,8 +35,12 @@ $stmt->execute([
     'telefone' => $telefone,
     'email' => $email,
     'empresa' => $empresa,
-    'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
+    'ip' => $ip,
     'user_agent' => texto($_SERVER['HTTP_USER_AGENT'] ?? '', 500),
 ]);
-$_SESSION['box_solicitacao_acesso_ate'] = $agora + 60;
-json_response(['ok' => true, 'mensagem' => 'Solicitação enviada. A equipe responsável fará o cadastro e entrará em contato.'], 201);
+box_rate_limit_hit($chaveRate, 3, 600, 120);
+
+json_response([
+    'ok' => true,
+    'mensagem' => 'Solicitação enviada. A equipe responsável fará o cadastro e entrará em contato.',
+], 201);
