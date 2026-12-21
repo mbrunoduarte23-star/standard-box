@@ -687,7 +687,12 @@ textarea.form-control { resize: vertical; }
 
       <div id="login-alert"></div>
 
-      <div class="form-group">
+      <div style="display:flex;gap:8px;margin-bottom:18px">
+        <button type="button" id="modo-empresa" class="btn btn-primary" style="flex:1" onclick="alternarModoLogin('empresa')">Acesso da empresa</button>
+        <button type="button" id="modo-plataforma" class="btn btn-outline" style="flex:1" onclick="alternarModoLogin('plataforma')">Nossa plataforma</button>
+      </div>
+
+      <div class="form-group" id="campo-empresa-login">
         <label class="form-label">Empresa</label>
         <select id="login-empresa" class="form-control" required>
           <option value="">Carregando empresas...</option>
@@ -695,7 +700,7 @@ textarea.form-control { resize: vertical; }
       </div>
 
       <div class="form-group">
-        <label class="form-label">Usuário / E-mail</label>
+        <label class="form-label" id="label-login-user">Usuário / E-mail</label>
         <input id="login-user" type="text" class="form-control" placeholder="Digite seu usuário" autocomplete="username">
       </div>
 
@@ -709,7 +714,7 @@ textarea.form-control { resize: vertical; }
       </button>
 
       <p class="login-hint">
-        Primeiro acesso? <a onclick="void(0)">Contate o administrador</a>
+        <span id="login-hint-text">Primeiro acesso? <a onclick="void(0)">Contate o administrador</a></span>
       </p>
     </div>
   </div>
@@ -800,6 +805,7 @@ textarea.form-control { resize: vertical; }
    ============================================= */
 let usuarioLogado = null;
 let caixaAtual = null;
+let modoLogin = 'empresa';
 let estado = {
   tela: 'dashboard',
   carrinho: [],
@@ -898,6 +904,12 @@ function adicionarLog(acao, detalhes = {}) {
    ============================================= */
 
 async function init() {
+  // O mesmo endereço reconhece uma sessão interna e abre o painel da plataforma.
+  try {
+    const plataforma = await fetch('/api/plataforma/sessao.php', { credentials: 'include' });
+    if (plataforma.ok) { window.location.href = '/painel.html'; return; }
+  } catch (e) {}
+
   // Carrega empresas no select do login
   try {
     const empresas = await apiCarregarEmpresas();
@@ -931,6 +943,22 @@ async function init() {
 
   // Mostra tela de login
   document.getElementById('tela-login').style.display = 'flex';
+}
+
+function alternarModoLogin(modo) {
+  modoLogin = modo;
+  const plataforma = modo === 'plataforma';
+  document.getElementById('campo-empresa-login').style.display = plataforma ? 'none' : '';
+  document.getElementById('login-empresa').required = !plataforma;
+  document.getElementById('label-login-user').textContent = plataforma ? 'Login da plataforma' : 'Usuário / E-mail';
+  document.getElementById('login-user').placeholder = plataforma ? 'Login interno' : 'Digite seu usuário';
+  document.getElementById('btn-login').textContent = plataforma ? 'Entrar na plataforma' : 'Entrar no sistema';
+  document.getElementById('modo-empresa').className = `btn ${plataforma ? 'btn-outline' : 'btn-primary'}`;
+  document.getElementById('modo-plataforma').className = `btn ${plataforma ? 'btn-primary' : 'btn-outline'}`;
+  document.getElementById('login-hint-text').innerHTML = plataforma
+    ? 'Acesso exclusivo para operadores da plataforma.'
+    : 'Primeiro acesso? <a onclick="void(0)">Contate o administrador</a>';
+  document.getElementById('login-alert').innerHTML = '';
 }
 
 function montarUsuario(u) {
@@ -1144,7 +1172,7 @@ async function fazerLogin() {
 
   alertEl.innerHTML = '';
 
-  if (!empresaId || !login || !senha) {
+  if ((modoLogin === 'empresa' && !empresaId) || !login || !senha) {
     alertEl.innerHTML = '<div class="alert alert-danger">Preencha todos os campos.</div>';
     return;
   }
@@ -1153,6 +1181,20 @@ async function fazerLogin() {
   btn.textContent = 'Entrando...';
 
   try {
+    if (modoLogin === 'plataforma') {
+      const resposta = await fetch('/api/plataforma/login.php', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ login, senha })
+      });
+      const plataforma = await resposta.json().catch(() => ({}));
+      if (!resposta.ok || !plataforma.ok) {
+        alertEl.innerHTML = `<div class="alert alert-danger">${esc(plataforma.mensagem || 'Não foi possível entrar na plataforma.')}</div>`;
+        return;
+      }
+      window.location.href = '/painel.html';
+      return;
+    }
+
     const resp = await fetch('/api/login.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1163,12 +1205,12 @@ async function fazerLogin() {
     const data = await resp.json().catch(() => ({}));
 
     if (!resp.ok) {
-      alertEl.innerHTML = `<div class="alert alert-danger">${data.mensagem || 'Não foi possível entrar. Verifique os dados informados.'}</div>`;
+      alertEl.innerHTML = `<div class="alert alert-danger">${esc(data.mensagem || 'Não foi possível entrar. Verifique os dados informados.')}</div>`;
       return;
     }
 
     if (!data.ok) {
-      alertEl.innerHTML = `<div class="alert alert-danger">${data.mensagem || 'Usuário ou senha inválidos.'}</div>`;
+      alertEl.innerHTML = `<div class="alert alert-danger">${esc(data.mensagem || 'Usuário ou senha inválidos.')}</div>`;
       document.getElementById('login-pass').value = '';
       return;
     }
@@ -1197,7 +1239,7 @@ async function fazerLogin() {
     alertEl.innerHTML = '<div class="alert alert-danger">Erro ao conectar ao servidor. Tente novamente.</div>';
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Entrar no sistema';
+    btn.textContent = modoLogin === 'plataforma' ? 'Entrar na plataforma' : 'Entrar no sistema';
   }
 }
 
