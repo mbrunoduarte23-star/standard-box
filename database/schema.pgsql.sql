@@ -284,6 +284,7 @@ ALTER TABLE vendas ADD COLUMN IF NOT EXISTS motivo_cancelamento TEXT;
 ALTER TABLE caixas ADD COLUMN IF NOT EXISTS saldo_esperado NUMERIC(14,2);
 ALTER TABLE caixas ADD COLUMN IF NOT EXISTS diferenca_fechamento NUMERIC(14,2);
 ALTER TABLE caixas ADD COLUMN IF NOT EXISTS observacoes TEXT;
+ALTER TABLE solicitacoes_acesso ADD COLUMN IF NOT EXISTS confirmou_gestor SMALLINT NOT NULL DEFAULT 0;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_empresas_slug_unique ON empresas (LOWER(slug)) WHERE slug IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_usuarios_empresa_ativo ON usuarios (empresa_id, ativo);
