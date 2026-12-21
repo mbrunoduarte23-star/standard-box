@@ -80,18 +80,19 @@
       <span class="modal-title">Solicitar primeiro acesso</span>
       <button type="button" class="modal-close" id="btn-fechar-primeiro-acesso">×</button>
     </div>
-    <p style="color:var(--text-2);font-size:13px;margin-bottom:14px">Informe seus dados. A equipe StandardBox receberá a solicitação e fará o cadastro.</p>
+    <p style="color:var(--text-2);font-size:13px;margin-bottom:14px">Esta solicitação é exclusiva para gestores de novas empresas. Confirme sua responsabilidade antes de enviar os dados.</p>
     <div id="solicitacao-alert"></div>
     <form id="form-primeiro-acesso">
       <div class="form-row">
         <div class="form-group"><label class="form-label" for="sol-nome">Nome completo</label><input id="sol-nome" class="form-control" required maxlength="160"></div>
-        <div class="form-group"><label class="form-label" for="sol-cargo">Cargo</label><input id="sol-cargo" class="form-control" required maxlength="100" placeholder="Ex.: gestor, vendedor"></div>
+        <div class="form-group"><label class="form-label" for="sol-cargo">Cargo</label><select id="sol-cargo" class="form-control" required><option value="">Selecione</option><option value="gestor">Gestor</option></select></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label" for="sol-telefone">Telefone / WhatsApp</label><input id="sol-telefone" class="form-control" required maxlength="40"></div>
         <div class="form-group"><label class="form-label" for="sol-email">E-mail</label><input id="sol-email" type="email" class="form-control" required maxlength="180"></div>
       </div>
       <div class="form-group"><label class="form-label" for="sol-empresa">Empresa</label><input id="sol-empresa" class="form-control" required maxlength="160"></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0;font-size:12.5px;color:var(--text-2)"><input id="sol-confirmacao" type="checkbox" required style="margin-top:3px"><span>Confirmo que sou gestor responsável pela nova empresa informada e autorizo a equipe StandardBox a usar estes dados para realizar o cadastro.</span></label>
       <button id="btn-solicitacao" class="btn btn-primary btn-full" type="submit">Enviar solicitação</button>
     </form>
   </div>

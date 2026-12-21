@@ -275,6 +275,7 @@ CREATE TABLE IF NOT EXISTS solicitacoes_acesso (
     telefone TEXT NOT NULL,
     email TEXT NOT NULL,
     empresa TEXT NOT NULL,
+    confirmou_gestor INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'pendente',
     observacoes TEXT,
     ip TEXT,

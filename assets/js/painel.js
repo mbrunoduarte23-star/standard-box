@@ -300,7 +300,7 @@ function renderSolicitacoes() {
     <td><strong>${esc(x.nome)}</strong><br><small style="color:var(--muted)">${esc(x.email)}</small></td>
     <td>${esc(x.telefone)}</td>
     <td>${esc(x.empresa)}</td>
-    <td>${esc(x.cargo)}</td>
+    <td>${esc(x.cargo)}${Number(x.confirmou_gestor) ? '<br><small style="color:var(--success)">Confirmado</small>' : ''}</td>
     <td>${dataBR(x.criado_em)}</td>
     <td><span class="badge ${x.status === 'pendente' ? 'soon' : x.status === 'atendida' ? 'ok' : 'off'}">${esc(x.status)}</span></td>
     <td>

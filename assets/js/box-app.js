@@ -288,6 +288,7 @@ async function enviarSolicitacaoAcesso(ev) {
       telefone: document.getElementById('sol-telefone').value.trim(),
       email: document.getElementById('sol-email').value.trim(),
       empresa: document.getElementById('sol-empresa').value.trim(),
+      confirmou_gestor: Boolean(document.getElementById('sol-confirmacao')?.checked),
     });
     alertEl.innerHTML = `<div class="alert alert-success">${esc(data.mensagem)}</div>`;
     ev.target.reset();

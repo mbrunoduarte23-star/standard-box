@@ -18,7 +18,8 @@ O painel apresenta clientes ativos e suspensos, plano, mensalidade, vencimento d
 
 ## Solicitações e senhas
 
-- O link “Primeiro acesso? Contate o administrador” da tela principal abre um formulário com nome, cargo, telefone, e-mail e empresa.
+- O link “Primeiro acesso? Contate o administrador” da tela principal é exclusivo para gestores de novas empresas e abre um formulário com nome, cargo, telefone, e-mail e empresa.
+- O envio exige confirmação explícita de que a pessoa é o gestor responsável; essa confirmação fica salva na solicitação para auditoria.
 - Cada solicitação é gravada em `solicitacoes_acesso`, com status pendente, atendida ou arquivada, e aparece na aba “Solicitações de acesso” do painel.
 - A ação “Abrir cadastro” preenche o cadastro de cliente com os dados recebidos; o operador pode concluir ou ajustar o cadastro antes de salvar.
 - A aba “Usuários e senhas” lista os usuários de cada cliente e permite redefinir a senha de funcionários e gestores pela equipe da plataforma.

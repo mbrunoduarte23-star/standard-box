@@ -7,7 +7,7 @@ $pdo = box_db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $stmt = $pdo->query(
-        "SELECT id, nome, cargo, telefone, email, empresa, status, observacoes, criado_em, atualizado_em
+        "SELECT id, nome, cargo, telefone, email, empresa, confirmou_gestor, status, observacoes, criado_em, atualizado_em
          FROM solicitacoes_acesso ORDER BY CASE WHEN status='pendente' THEN 0 ELSE 1 END, criado_em DESC"
     );
     json_response(['ok' => true, 'solicitacoes' => $stmt->fetchAll()]);
