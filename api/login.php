@@ -21,9 +21,9 @@ if ($empresaId <= 0 || $login === '' || $senha === '') {
 }
 
 $stmt = box_db()->prepare(
-    'SELECT id, empresa_id, nome, login, senha_hash, perfil, limite_desconto
-     FROM usuarios
-     WHERE empresa_id = :empresa_id AND login = :login AND ativo = 1
+    'SELECT u.id, u.empresa_id, u.nome, u.login, u.senha_hash, u.perfil, u.limite_desconto
+     FROM usuarios u JOIN empresas e ON e.id = u.empresa_id
+     WHERE u.empresa_id = :empresa_id AND u.login = :login AND u.ativo = 1 AND e.ativo = 1
      LIMIT 1'
 );
 $stmt->execute(['empresa_id' => $empresaId, 'login' => $login]);
@@ -44,5 +44,8 @@ $usuario['id'] = (int) $usuario['id'];
 $usuario['empresa_id'] = (int) $usuario['empresa_id'];
 $usuario['limite_desconto'] = (float) $usuario['limite_desconto'];
 $_SESSION['box_usuario'] = $usuario;
+
+$pdoAtualizacao = box_db()->prepare('UPDATE empresas SET ultimo_acesso=CURRENT_TIMESTAMP WHERE id=:empresa_id');
+$pdoAtualizacao->execute(['empresa_id' => $usuario['empresa_id']]);
 
 json_response(['ok' => true, 'usuario' => $usuario]);

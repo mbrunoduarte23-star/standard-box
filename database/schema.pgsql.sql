@@ -84,12 +84,38 @@ CREATE TABLE IF NOT EXISTS venda_itens (
     total NUMERIC(14,2) NOT NULL
 );
 
-
 CREATE TABLE IF NOT EXISTS caixas (
     id BIGSERIAL PRIMARY KEY, empresa_id BIGINT NOT NULL REFERENCES empresas(id), usuario_abertura BIGINT REFERENCES usuarios(id), usuario_fechamento BIGINT REFERENCES usuarios(id), status TEXT NOT NULL DEFAULT 'aberto', saldo_inicial NUMERIC(14,2) NOT NULL DEFAULT 0, total_vendas NUMERIC(14,2) NOT NULL DEFAULT 0, valor_fechamento NUMERIC(14,2), aberto_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, fechado_em TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS auditoria (
     id BIGSERIAL PRIMARY KEY, empresa_id BIGINT REFERENCES empresas(id), usuario_id BIGINT REFERENCES usuarios(id) ON DELETE SET NULL, acao TEXT NOT NULL, entidade TEXT, entidade_id BIGINT, detalhes JSONB, ip TEXT, criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-
 CREATE TABLE IF NOT EXISTS whatsapp_eventos (id BIGSERIAL PRIMARY KEY, mensagem_id TEXT NOT NULL UNIQUE, remetente TEXT, payload JSONB, processado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);
+
+CREATE TABLE IF NOT EXISTS plataforma_operadores (
+    id BIGSERIAL PRIMARY KEY,
+    nome TEXT NOT NULL,
+    login TEXT NOT NULL UNIQUE,
+    senha_hash TEXT NOT NULL,
+    ativo SMALLINT NOT NULL DEFAULT 1,
+    criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS plataforma_eventos (
+    id BIGSERIAL PRIMARY KEY,
+    operador_id BIGINT REFERENCES plataforma_operadores(id) ON DELETE SET NULL,
+    empresa_id BIGINT REFERENCES empresas(id) ON DELETE SET NULL,
+    acao TEXT NOT NULL,
+    detalhes JSONB,
+    criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS email_contato TEXT;
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS telefone_contato TEXT;
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS documento TEXT;
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS plano TEXT NOT NULL DEFAULT 'essencial';
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS valor_mensal NUMERIC(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS contrato_inicio DATE;
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS contrato_vencimento DATE;
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS observacoes TEXT;
+ALTER TABLE empresas ADD COLUMN IF NOT EXISTS ultimo_acesso TIMESTAMP;

@@ -51,7 +51,9 @@ $senha = (string) ($body['senha'] ?? '');
 if ($nome === '' || $login === '' || !in_array($perfil, ['gestor', 'funcionario'], true)) {
     json_response(['ok' => false, 'mensagem' => 'Nome, login e perfil válidos são obrigatórios.'], 422);
 }
-if ($id <= 0 && strlen($senha) < 8) json_response(['ok' => false, 'mensagem' => 'A senha inicial deve ter pelo menos 8 caracteres.'], 422);
+if (($id <= 0 || $senha !== '') && !senha_forte($senha)) {
+    json_response(['ok' => false, 'mensagem' => 'A senha deve ter pelo menos 10 caracteres, uma letra maiúscula, uma minúscula e um número.'], 422);
+}
 
 try {
     if ($id > 0) {

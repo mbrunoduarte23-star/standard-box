@@ -38,6 +38,25 @@ try {
         $stmt->execute(['id' => $usuarioId, 'empresa_id' => $empresaId, 'nome' => $nome]);
     }
 
+    $platformLogin = getenv('BOX_PLATFORM_LOGIN') ?: '';
+    $platformPassword = getenv('BOX_PLATFORM_PASSWORD') ?: '';
+    $platformName = getenv('BOX_PLATFORM_NAME') ?: 'Administrador da plataforma';
+    if ($platformLogin !== '' && $platformPassword !== '') {
+        if (strlen($platformPassword) < 10 || !preg_match('/[a-z]/', $platformPassword) || !preg_match('/[A-Z]/', $platformPassword) || !preg_match('/[0-9]/', $platformPassword)) {
+            throw new RuntimeException('BOX_PLATFORM_PASSWORD deve ter 10+ caracteres, maiúscula, minúscula e número.');
+        }
+        $stmt = $pdo->prepare('SELECT id FROM plataforma_operadores WHERE login=:login LIMIT 1');
+        $stmt->execute(['login' => $platformLogin]);
+        $platformId = (int) ($stmt->fetchColumn() ?: 0);
+        if ($platformId === 0) {
+            $stmt = $pdo->prepare('INSERT INTO plataforma_operadores (nome, login, senha_hash, ativo) VALUES (:nome,:login,:senha_hash,1)');
+            $stmt->execute(['nome'=>$platformName, 'login'=>$platformLogin, 'senha_hash'=>password_hash($platformPassword, PASSWORD_DEFAULT)]);
+        } else {
+            $stmt = $pdo->prepare('UPDATE plataforma_operadores SET nome=:nome, ativo=1 WHERE id=:id');
+            $stmt->execute(['nome'=>$platformName, 'id'=>$platformId]);
+        }
+    }
+
     $pdo->commit();
     printf("Empresa pronta: %s (id %d)\nUsuário gestor pronto: %s\n", $empresaNome, $empresaId, $login);
 } catch (Throwable $e) {

@@ -2404,7 +2404,7 @@ function abrirModalUsuario(id = null) {
       </div>
       <div class="form-group"><label class="form-label">Limite de Desconto %</label><input class="form-control" type="number" id="usr-desc" min="0" max="100" value="${u?.limiteDesconto??10}"></div>
     </div>
-    <div class="form-group"><label class="form-label">${u ? 'Nova senha (opcional)' : 'Senha inicial'}</label><input class="form-control" type="password" id="usr-senha" minlength="8" placeholder="Mínimo de 8 caracteres"></div>
+      <div class="form-group"><label class="form-label">${u ? 'Nova senha (opcional)' : 'Senha inicial'}</label><input class="form-control" type="password" id="usr-senha" minlength="10" placeholder="10+ caracteres, maiúscula, minúscula e número"></div>
     <div style="display:flex;gap:10px">
       <button class="btn btn-primary" style="flex:1" onclick="salvarUsuario(${id||'null'})">💾 Salvar</button>
       <button class="btn btn-outline" style="flex:1" onclick="fecharModal('modal-usuario')">Cancelar</button>
@@ -2419,7 +2419,8 @@ async function salvarUsuario(id) {
   const limiteDesconto = parseFloat(document.getElementById('usr-desc').value) || 0;
   const senha = document.getElementById('usr-senha').value;
   if (!nome || !login) return showToast('Nome e login são obrigatórios', 'error');
-  if (!id && senha.length < 8) return showToast('A senha inicial deve ter pelo menos 8 caracteres', 'error');
+  if ((id === null || id === 0) && !/(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,}/.test(senha)) return showToast('A senha deve ter 10+ caracteres, maiúscula, minúscula e número.', 'error');
+  if (id && senha && !/(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,}/.test(senha)) return showToast('A nova senha deve ter 10+ caracteres, maiúscula, minúscula e número.', 'error');
   try {
     const salvo = await apiSalvarUsuario({ id: id || 0, nome, login, perfil, limite_desconto: limiteDesconto, senha });
     const convertido = { ...salvo, usuario: salvo.login, limiteDesconto: Number(salvo.limite_desconto), ativo: Boolean(Number(salvo.ativo)) };

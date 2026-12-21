@@ -14,8 +14,19 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+if (!empty($_SESSION['box_atividade']) && time() - (int) $_SESSION['box_atividade'] > 28800) {
+    $_SESSION = [];
+    session_destroy();
+    session_start();
+}
+$_SESSION['box_atividade'] = time();
+
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -96,4 +107,12 @@ function registrar_auditoria(array $usuario, string $acao, string $entidade = ''
 function texto(mixed $value, int $max = 255): string
 {
     return mb_substr(trim((string) ($value ?? '')), 0, $max);
+}
+
+function senha_forte(string $senha): bool
+{
+    return strlen($senha) >= 10
+        && preg_match('/[a-z]/', $senha)
+        && preg_match('/[A-Z]/', $senha)
+        && preg_match('/[0-9]/', $senha);
 }

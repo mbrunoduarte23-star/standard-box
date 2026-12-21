@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 $pdo = box_db();
-$stmt = $pdo->prepare('SELECT id, codigo, nome, marca, categoria, preco_custo, preco_venda, estoque_atual, estoque_minimo, unidade, descricao, beneficios, observacoes, ativo FROM produtos WHERE empresa_id = :empresa_id ORDER BY nome');
+$stmt = $pdo->prepare('SELECT id, codigo, nome, marca, categoria, preco_custo, preco_venda, estoque_atual, estoque_minimo, unidade, descricao, beneficios, observacoes, ativo FROM produtos WHERE empresa_id = :empresa_id AND ativo=1 ORDER BY nome');
 $stmt->execute(['empresa_id' => $empresaId]);
 
 json_response([
