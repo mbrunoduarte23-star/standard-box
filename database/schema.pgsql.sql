@@ -110,6 +110,22 @@ CREATE TABLE IF NOT EXISTS plataforma_eventos (
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS solicitacoes_acesso (
+    id BIGSERIAL PRIMARY KEY,
+    nome TEXT NOT NULL,
+    cargo TEXT NOT NULL,
+    telefone TEXT NOT NULL,
+    email TEXT NOT NULL,
+    empresa TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pendente',
+    observacoes TEXT,
+    ip TEXT,
+    user_agent TEXT,
+    atendida_por BIGINT REFERENCES plataforma_operadores(id) ON DELETE SET NULL,
+    criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 ALTER TABLE empresas ADD COLUMN IF NOT EXISTS email_contato TEXT;
 ALTER TABLE empresas ADD COLUMN IF NOT EXISTS telefone_contato TEXT;
 ALTER TABLE empresas ADD COLUMN IF NOT EXISTS documento TEXT;

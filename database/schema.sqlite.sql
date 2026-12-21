@@ -123,3 +123,19 @@ CREATE TABLE IF NOT EXISTS plataforma_eventos (
     detalhes TEXT,
     criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS solicitacoes_acesso (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL,
+    cargo TEXT NOT NULL,
+    telefone TEXT NOT NULL,
+    email TEXT NOT NULL,
+    empresa TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pendente',
+    observacoes TEXT,
+    ip TEXT,
+    user_agent TEXT,
+    atendida_por INTEGER,
+    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

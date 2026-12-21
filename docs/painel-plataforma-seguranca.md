@@ -16,6 +16,14 @@ A senha deve ter pelo menos 10 caracteres, com letra maiúscula, minúscula e n�
 
 O painel apresenta clientes ativos e suspensos, plano, mensalidade, vencimento do contrato, situação de vencimento, número de usuários, produtos ativos, vendas dos últimos 30 dias, último acesso e MRR contratado.
 
+## Solicitações e senhas
+
+- O link “Primeiro acesso? Contate o administrador” da tela principal abre um formulário com nome, cargo, telefone, e-mail e empresa.
+- Cada solicitação é gravada em `solicitacoes_acesso`, com status pendente, atendida ou arquivada, e aparece na aba “Solicitações de acesso” do painel.
+- A ação “Abrir cadastro” preenche o cadastro de cliente com os dados recebidos; o operador pode concluir ou ajustar o cadastro antes de salvar.
+- A aba “Usuários e senhas” lista os usuários de cada cliente e permite redefinir a senha de funcionários e gestores pela equipe da plataforma.
+- Senhas nunca são armazenadas em texto puro: a API aplica a política de senha forte e grava somente `password_hash`.
+
 ## Segurança aplicada
 
 - Sessões distintas para clientes e operadores da plataforma.

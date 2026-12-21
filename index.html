@@ -714,9 +714,27 @@ textarea.form-control { resize: vertical; }
       </button>
 
       <p class="login-hint">
-        <span id="login-hint-text">Primeiro acesso? <a onclick="void(0)">Contate o administrador</a></span>
+        <span id="login-hint-text">Primeiro acesso? <a href="#" onclick="abrirSolicitacaoAcesso(event)">Contate o administrador</a></span>
       </p>
     </div>
+  </div>
+</div>
+
+<div id="modal-primeiro-acesso" class="modal-overlay" style="display:none" onclick="if(event.target===this) fecharSolicitacaoAcesso()">
+  <div class="modal-card" style="max-width:560px">
+    <div class="modal-header"><h2>Solicitar primeiro acesso</h2><button type="button" class="btn btn-outline" onclick="fecharSolicitacaoAcesso()">×</button></div>
+    <p class="text-muted">Informe seus dados. A equipe StandardBox receberá a solicitação e fará o cadastro.</p>
+    <div id="solicitacao-alert"></div>
+    <form onsubmit="enviarSolicitacaoAcesso(event)">
+      <div class="form-grid-2">
+        <div class="form-group"><label class="form-label">Nome completo</label><input id="sol-nome" class="form-control" required maxlength="160"></div>
+        <div class="form-group"><label class="form-label">Cargo</label><input id="sol-cargo" class="form-control" required maxlength="100" placeholder="Ex.: gestor, vendedor"></div>
+        <div class="form-group"><label class="form-label">Telefone</label><input id="sol-telefone" class="form-control" required maxlength="40"></div>
+        <div class="form-group"><label class="form-label">E-mail</label><input id="sol-email" type="email" class="form-control" required maxlength="180"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Empresa</label><input id="sol-empresa" class="form-control" required maxlength="160"></div>
+      <button id="btn-solicitacao" class="btn btn-primary btn-full" type="submit">Enviar solicitação</button>
+    </form>
   </div>
 </div>
 
@@ -945,6 +963,49 @@ async function init() {
   document.getElementById('tela-login').style.display = 'flex';
 }
 
+function abrirSolicitacaoAcesso(event) {
+  event?.preventDefault();
+  document.getElementById('solicitacao-alert').innerHTML = '';
+  document.getElementById('modal-primeiro-acesso').style.display = 'flex';
+}
+
+function fecharSolicitacaoAcesso() {
+  document.getElementById('modal-primeiro-acesso').style.display = 'none';
+}
+
+async function enviarSolicitacaoAcesso(event) {
+  event.preventDefault();
+  const btn = document.getElementById('btn-solicitacao');
+  const alertEl = document.getElementById('solicitacao-alert');
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+  alertEl.innerHTML = '';
+  try {
+    const resp = await fetch('/api/primeiro-acesso.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        nome: document.getElementById('sol-nome').value.trim(),
+        cargo: document.getElementById('sol-cargo').value.trim(),
+        telefone: document.getElementById('sol-telefone').value.trim(),
+        email: document.getElementById('sol-email').value.trim(),
+        empresa: document.getElementById('sol-empresa').value.trim()
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) throw new Error(data.mensagem || 'Não foi possível enviar a solicitação.');
+    alertEl.innerHTML = `<div class="alert alert-success">${esc(data.mensagem)}</div>`;
+    event.target.reset();
+    setTimeout(fecharSolicitacaoAcesso, 2200);
+  } catch (e) {
+    alertEl.innerHTML = `<div class="alert alert-danger">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Enviar solicitação';
+  }
+}
+
 function alternarModoLogin(modo) {
   modoLogin = modo;
   const plataforma = modo === 'plataforma';
@@ -957,7 +1018,7 @@ function alternarModoLogin(modo) {
   document.getElementById('modo-plataforma').className = `btn ${plataforma ? 'btn-primary' : 'btn-outline'}`;
   document.getElementById('login-hint-text').innerHTML = plataforma
     ? 'Acesso exclusivo para operadores da plataforma.'
-    : 'Primeiro acesso? <a onclick="void(0)">Contate o administrador</a>';
+    : 'Primeiro acesso? <a href="#" onclick="abrirSolicitacaoAcesso(event)">Contate o administrador</a>';
   document.getElementById('login-alert').innerHTML = '';
 }
 
