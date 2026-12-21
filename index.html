@@ -723,16 +723,17 @@ textarea.form-control { resize: vertical; }
 <div id="modal-primeiro-acesso" class="modal-overlay" style="display:none" onclick="if(event.target===this) fecharSolicitacaoAcesso()">
   <div class="modal-card" style="max-width:560px">
     <div class="modal-header"><h2>Solicitar primeiro acesso</h2><button type="button" class="btn btn-outline" onclick="fecharSolicitacaoAcesso()">×</button></div>
-    <p class="text-muted">Informe seus dados. A equipe StandardBox receberá a solicitação e fará o cadastro.</p>
+    <p class="text-muted">Esta solicitação é exclusiva para gestores de novas empresas. Confirme sua responsabilidade antes de enviar os dados.</p>
     <div id="solicitacao-alert"></div>
     <form onsubmit="enviarSolicitacaoAcesso(event)">
       <div class="form-grid-2">
         <div class="form-group"><label class="form-label">Nome completo</label><input id="sol-nome" class="form-control" required maxlength="160"></div>
-        <div class="form-group"><label class="form-label">Cargo</label><input id="sol-cargo" class="form-control" required maxlength="100" placeholder="Ex.: gestor, vendedor"></div>
+        <div class="form-group"><label class="form-label">Cargo</label><select id="sol-cargo" class="form-control" required><option value="">Selecione</option><option value="gestor">Gestor</option></select></div>
         <div class="form-group"><label class="form-label">Telefone</label><input id="sol-telefone" class="form-control" required maxlength="40"></div>
         <div class="form-group"><label class="form-label">E-mail</label><input id="sol-email" type="email" class="form-control" required maxlength="180"></div>
       </div>
       <div class="form-group"><label class="form-label">Empresa</label><input id="sol-empresa" class="form-control" required maxlength="160"></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0"><input id="sol-confirmacao" type="checkbox" required style="margin-top:3px"><span>Confirmo que sou gestor responsável pela nova empresa informada e autorizo a equipe StandardBox a usar estes dados para realizar o cadastro.</span></label>
       <button id="btn-solicitacao" class="btn btn-primary btn-full" type="submit">Enviar solicitação</button>
     </form>
   </div>
@@ -990,7 +991,8 @@ async function enviarSolicitacaoAcesso(event) {
         cargo: document.getElementById('sol-cargo').value.trim(),
         telefone: document.getElementById('sol-telefone').value.trim(),
         email: document.getElementById('sol-email').value.trim(),
-        empresa: document.getElementById('sol-empresa').value.trim()
+        empresa: document.getElementById('sol-empresa').value.trim(),
+        confirmou_gestor: document.getElementById('sol-confirmacao').checked
       })
     });
     const data = await resp.json().catch(() => ({}));

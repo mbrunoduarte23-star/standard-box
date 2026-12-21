@@ -17,17 +17,21 @@ $cargo = texto($body['cargo'] ?? '', 100);
 $telefone = texto($body['telefone'] ?? '', 40);
 $email = texto($body['email'] ?? '', 180);
 $empresa = texto($body['empresa'] ?? '', 160);
+$confirmouGestor = !empty($body['confirmou_gestor']);
 
-if ($nome === '' || $cargo === '' || $telefone === '' || $email === '' || $empresa === '') {
-    json_response(['ok' => false, 'mensagem' => 'Preencha nome, cargo, telefone, e-mail e empresa.'], 422);
+if ($nome === '' || $cargo !== 'gestor' || $telefone === '' || $email === '' || $empresa === '') {
+    json_response(['ok' => false, 'mensagem' => 'Esta solicitação é exclusiva para gestores de novas empresas.'], 422);
+}
+if (!$confirmouGestor) {
+    json_response(['ok' => false, 'mensagem' => 'Confirme que você é o gestor responsável pela nova empresa.'], 422);
 }
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     json_response(['ok' => false, 'mensagem' => 'Informe um e-mail válido.'], 422);
 }
 
 $stmt = box_db()->prepare(
-    'INSERT INTO solicitacoes_acesso (nome, cargo, telefone, email, empresa, ip, user_agent)
-     VALUES (:nome,:cargo,:telefone,:email,:empresa,:ip,:user_agent)'
+    'INSERT INTO solicitacoes_acesso (nome, cargo, telefone, email, empresa, confirmou_gestor, ip, user_agent)
+     VALUES (:nome,:cargo,:telefone,:email,:empresa,:confirmou_gestor,:ip,:user_agent)'
 );
 $stmt->execute([
     'nome' => $nome,
@@ -35,6 +39,7 @@ $stmt->execute([
     'telefone' => $telefone,
     'email' => $email,
     'empresa' => $empresa,
+    'confirmou_gestor' => 1,
     'ip' => $_SERVER['REMOTE_ADDR'] ?? null,
     'user_agent' => texto($_SERVER['HTTP_USER_AGENT'] ?? '', 500),
 ]);

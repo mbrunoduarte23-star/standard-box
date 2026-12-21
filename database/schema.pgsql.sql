@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS solicitacoes_acesso (
     telefone TEXT NOT NULL,
     email TEXT NOT NULL,
     empresa TEXT NOT NULL,
+    confirmou_gestor SMALLINT NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'pendente',
     observacoes TEXT,
     ip TEXT,
@@ -125,6 +126,8 @@ CREATE TABLE IF NOT EXISTS solicitacoes_acesso (
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE solicitacoes_acesso ADD COLUMN IF NOT EXISTS confirmou_gestor SMALLINT NOT NULL DEFAULT 0;
 
 ALTER TABLE empresas ADD COLUMN IF NOT EXISTS email_contato TEXT;
 ALTER TABLE empresas ADD COLUMN IF NOT EXISTS telefone_contato TEXT;
