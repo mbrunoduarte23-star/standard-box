@@ -25,12 +25,12 @@ box_rate_limit_check($chaveConta, 5, 300, 60);
 
 $pdo = box_db();
 if ($empresaId > 0) {
-    $empStmt = $pdo->prepare('SELECT id, nome, slug, ativo, exigir_caixa_aberto FROM empresas WHERE id = :id LIMIT 1');
+    $empStmt = $pdo->prepare('SELECT id, nome, slug, ativo, exigir_caixa_aberto, recurso_whatsapp, recurso_importacao, aviso_cliente, motivo_suspensao FROM empresas WHERE id = :id LIMIT 1');
     $empStmt->execute(['id' => $empresaId]);
 } else {
     $slugNormalizado = box_slugify($empresaCodigo);
     $empStmt = $pdo->prepare(
-        'SELECT id, nome, slug, ativo, exigir_caixa_aberto FROM empresas
+        'SELECT id, nome, slug, ativo, exigir_caixa_aberto, recurso_whatsapp, recurso_importacao, aviso_cliente, motivo_suspensao FROM empresas
          WHERE LOWER(COALESCE(slug, \'\')) = LOWER(:slug) OR LOWER(nome) = LOWER(:nome)
          LIMIT 1'
     );
@@ -55,7 +55,8 @@ if (!$empresa || (int) $empresa['ativo'] !== 1 || !$usuario || !password_verify(
     box_rate_limit_hit($chaveConta, 5, 300, 60);
     usleep(350000);
     if ($empresa && (int) $empresa['ativo'] !== 1) {
-        json_response(['ok' => false, 'mensagem' => 'Acesso desta empresa está suspenso. Contate o suporte.'], 403);
+        $extra = !empty($empresa['motivo_suspensao']) ? ' Motivo: ' . $empresa['motivo_suspensao'] : '';
+        json_response(['ok' => false, 'mensagem' => 'Acesso desta empresa está suspenso.' . $extra . ' Contate o suporte StandardBox.'], 403);
     }
     json_response(['ok' => false, 'mensagem' => 'Empresa, usuário ou senha inválidos.'], 401);
 }
@@ -63,7 +64,7 @@ if (!$empresa || (int) $empresa['ativo'] !== 1 || !$usuario || !password_verify(
 box_rate_limit_clear($chaveConta);
 session_regenerate_id(true);
 $_SESSION['box_csrf'] = bin2hex(random_bytes(32));
-unset($_SESSION['box_plataforma']);
+unset($_SESSION['box_plataforma'], $_SESSION['box_suporte']);
 
 unset($usuario['senha_hash']);
 $usuario['id'] = (int) $usuario['id'];
@@ -74,6 +75,10 @@ $usuario['sessao_versao'] = (int) ($usuario['sessao_versao'] ?? 1);
 $usuario['empresa_nome'] = (string) $empresa['nome'];
 $usuario['empresa_slug'] = (string) ($empresa['slug'] ?: box_slugify((string) $empresa['nome']));
 $usuario['exigir_caixa_aberto'] = (int) ($empresa['exigir_caixa_aberto'] ?? 0);
+$usuario['recurso_whatsapp'] = (int) ($empresa['recurso_whatsapp'] ?? 1);
+$usuario['recurso_importacao'] = (int) ($empresa['recurso_importacao'] ?? 1);
+$usuario['aviso_cliente'] = (string) ($empresa['aviso_cliente'] ?? '');
+$usuario['suporte'] = null;
 $_SESSION['box_usuario'] = $usuario;
 
 $pdo->prepare('UPDATE empresas SET ultimo_acesso = CURRENT_TIMESTAMP WHERE id = :empresa_id')

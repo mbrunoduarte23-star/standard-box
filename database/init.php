@@ -19,6 +19,38 @@ if ($schema === false) {
 $pdo = box_db();
 $pdo->beginTransaction();
 try {
+    if ($driver === 'sqlite') {
+        // Migração incremental para bancos SQLite já existentes (SQLite não tem ADD COLUMN IF NOT EXISTS)
+        $colunasNovas = [
+            'empresas' => [
+                'responsavel_nome' => 'TEXT',
+                'limite_usuarios' => 'INTEGER NOT NULL DEFAULT 0',
+                'limite_produtos' => 'INTEGER NOT NULL DEFAULT 0',
+                'recurso_whatsapp' => 'INTEGER NOT NULL DEFAULT 1',
+                'recurso_importacao' => 'INTEGER NOT NULL DEFAULT 1',
+                'aviso_cliente' => 'TEXT',
+                'motivo_suspensao' => 'TEXT',
+                'suspensa_em' => 'TEXT',
+                'dia_vencimento' => 'INTEGER NOT NULL DEFAULT 10',
+            ],
+            'plataforma_faturas' => [
+                'forma_pagamento' => 'TEXT',
+            ],
+        ];
+        foreach ($colunasNovas as $tabela => $colunas) {
+            $existe = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name=" . $pdo->quote($tabela))->fetch();
+            if (!$existe) {
+                continue;
+            }
+            $atuais = array_column($pdo->query("PRAGMA table_info({$tabela})")->fetchAll(), 'name');
+            foreach ($colunas as $coluna => $definicao) {
+                if (!in_array($coluna, $atuais, true)) {
+                    $pdo->exec("ALTER TABLE {$tabela} ADD COLUMN {$coluna} {$definicao}");
+                }
+            }
+        }
+    }
+
     $statements = preg_split('/;\s*(?:\R|$)/', trim($schema)) ?: [];
     foreach ($statements as $statement) {
         $statement = trim($statement);

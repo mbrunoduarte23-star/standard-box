@@ -116,6 +116,10 @@ function montarUsuario(u) {
     empresa_nome: u.empresa_nome || 'StandardBox',
     empresa_slug: u.empresa_slug || '',
     exigir_caixa_aberto: Number(u.exigir_caixa_aberto || 0),
+    recurso_whatsapp: Number(u.recurso_whatsapp ?? 1),
+    recurso_importacao: Number(u.recurso_importacao ?? 1),
+    aviso_cliente: String(u.aviso_cliente || ''),
+    suporte: u.suporte || null,
   };
 }
 
@@ -254,45 +258,85 @@ function alternarModoLogin(modo) {
   document.getElementById('btn-login').textContent = plataforma ? 'Entrar na plataforma' : 'Entrar no sistema';
   document.getElementById('modo-empresa').className = `btn ${plataforma ? 'btn-outline' : 'btn-primary'}`;
   document.getElementById('modo-plataforma').className = `btn ${plataforma ? 'btn-primary' : 'btn-outline'}`;
-  const hint = document.getElementById('login-hint-text');
-  if (plataforma) {
-    hint.textContent = 'Acesso exclusivo para operadores da plataforma.';
-  } else {
-    hint.innerHTML = 'Primeiro acesso? <a href="#" id="link-primeiro-acesso">Contate o administrador</a>';
-    document.getElementById('link-primeiro-acesso')?.addEventListener('click', abrirSolicitacaoAcesso);
-  }
+  const blocoAcesso = document.getElementById('bloco-primeiro-acesso');
+  const hintPlat = document.getElementById('login-hint-plataforma');
+  if (blocoAcesso) blocoAcesso.style.display = plataforma ? 'none' : 'flex';
+  if (hintPlat) hintPlat.style.display = plataforma ? 'block' : 'none';
   document.getElementById('login-alert').innerHTML = '';
+}
+
+function formatarTelefoneBR(valor) {
+  const dig = String(valor || '').replace(/\D+/g, '').slice(0, 11);
+  if (dig.length <= 2) return dig;
+  if (dig.length <= 6) return `(${dig.slice(0, 2)}) ${dig.slice(2)}`;
+  if (dig.length <= 10) return `(${dig.slice(0, 2)}) ${dig.slice(2, 6)}-${dig.slice(6)}`;
+  return `(${dig.slice(0, 2)}) ${dig.slice(2, 7)}-${dig.slice(7)}`;
+}
+
+function prepararFormSolicitacao() {
+  document.getElementById('solicitacao-alert').innerHTML = '';
+  const sucessoEl = document.getElementById('solicitacao-sucesso');
+  const formEl = document.getElementById('form-primeiro-acesso');
+  if (sucessoEl) {
+    sucessoEl.style.display = 'none';
+    sucessoEl.innerHTML = '';
+  }
+  if (formEl) {
+    formEl.style.display = '';
+    const cargo = document.getElementById('sol-cargo');
+    if (cargo && !cargo.value) cargo.value = 'gestor';
+  }
 }
 
 function abrirSolicitacaoAcesso(ev) {
   ev?.preventDefault();
-  document.getElementById('solicitacao-alert').innerHTML = '';
-  document.getElementById('modal-primeiro-acesso').style.display = 'flex';
+  prepararFormSolicitacao();
+  document.getElementById('modal-primeiro-acesso')?.classList.add('open');
+  setTimeout(() => document.getElementById('sol-nome')?.focus(), 50);
 }
 
 function fecharSolicitacaoAcesso() {
-  document.getElementById('modal-primeiro-acesso').style.display = 'none';
+  document.getElementById('modal-primeiro-acesso')?.classList.remove('open');
 }
 
 async function enviarSolicitacaoAcesso(ev) {
   ev.preventDefault();
   const btn = document.getElementById('btn-solicitacao');
   const alertEl = document.getElementById('solicitacao-alert');
+  const payload = {
+    nome: document.getElementById('sol-nome').value.trim(),
+    cargo: document.getElementById('sol-cargo').value.trim(),
+    telefone: document.getElementById('sol-telefone').value.trim(),
+    email: document.getElementById('sol-email').value.trim(),
+    empresa: document.getElementById('sol-empresa').value.trim(),
+    observacoes: document.getElementById('sol-observacoes')?.value.trim() || '',
+    confirmou_gestor: Boolean(document.getElementById('sol-confirmacao')?.checked),
+  };
   btn.disabled = true;
   btn.textContent = 'Enviando...';
   alertEl.innerHTML = '';
   try {
-    const data = await BoxAPI.solicitarPrimeiroAcesso({
-      nome: document.getElementById('sol-nome').value.trim(),
-      cargo: document.getElementById('sol-cargo').value.trim(),
-      telefone: document.getElementById('sol-telefone').value.trim(),
-      email: document.getElementById('sol-email').value.trim(),
-      empresa: document.getElementById('sol-empresa').value.trim(),
-      confirmou_gestor: Boolean(document.getElementById('sol-confirmacao')?.checked),
-    });
-    alertEl.innerHTML = `<div class="alert alert-success">${esc(data.mensagem)}</div>`;
+    const data = await BoxAPI.solicitarPrimeiroAcesso(payload);
     ev.target.reset();
-    setTimeout(fecharSolicitacaoAcesso, 2200);
+    document.getElementById('sol-cargo').value = 'gestor';
+    const sucessoEl = document.getElementById('solicitacao-sucesso');
+    if (sucessoEl) {
+      ev.target.style.display = 'none';
+      const prot = data.protocolo ? ` · Protocolo #${Number(data.protocolo)}` : '';
+      sucessoEl.style.display = 'block';
+      sucessoEl.innerHTML = `
+        <h3>✅ Solicitação recebida${esc(prot)}</h3>
+        <p>${esc(data.mensagem)}</p>
+        <p style="font-size:12.5px;margin-bottom:14px">
+          <strong>Empresa:</strong> ${esc(payload.empresa)} · <strong>Responsável:</strong> ${esc(payload.nome)} (${esc(payload.email)})
+        </p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" class="btn btn-outline btn-sm" data-action="nova-solicitacao-acesso">Enviar outra</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="fechar-primeiro-acesso">Voltar ao login</button>
+        </div>`;
+    } else {
+      alertEl.innerHTML = `<div class="alert alert-success">${esc(data.mensagem)}</div>`;
+    }
   } catch (e) {
     alertEl.innerHTML = `<div class="alert alert-danger">${esc(e.message)}</div>`;
   } finally {
@@ -336,16 +380,55 @@ async function fazerLogin(ev) {
   }
 }
 
+function atualizarBannersSessao() {
+  const supEl = document.getElementById('suporte-banner');
+  const avEl = document.getElementById('aviso-empresa-banner');
+  if (supEl) {
+    if (usuarioLogado?.suporte) {
+      supEl.style.display = 'flex';
+      supEl.innerHTML = `
+        <span>🛠️ <strong>Modo Suporte StandardBox</strong> · Operador <strong>${esc(usuarioLogado.suporte.operador_nome)}</strong> acessando <strong>${esc(usuarioLogado.empresa_nome)}</strong> como <code>${esc(usuarioLogado.usuario)}</code></span>
+        <button type="button" class="btn-suporte-voltar" data-action="sair-suporte">← Voltar ao painel da plataforma</button>`;
+    } else {
+      supEl.style.display = 'none';
+      supEl.innerHTML = '';
+    }
+  }
+  if (avEl) {
+    if (usuarioLogado?.aviso_cliente) {
+      avEl.style.display = 'flex';
+      avEl.innerHTML = `
+        <span>📢 <strong>Comunicado StandardBox:</strong> ${esc(usuarioLogado.aviso_cliente)}</span>
+        <button type="button" class="btn btn-outline btn-sm" data-action="fechar-aviso-empresa">Entendi</button>`;
+    } else {
+      avEl.style.display = 'none';
+      avEl.innerHTML = '';
+    }
+  }
+}
+
+async function sairModoSuporte() {
+  try {
+    await BoxAPI.sairSuporte();
+  } catch (e) {}
+  window.location.href = '/painel.html';
+}
+
 function entrarNoApp() {
   if (!usuarioLogado) return;
   document.getElementById('tela-login').style.display = 'none';
   document.getElementById('app-shell').classList.add('visible');
   atualizarSidebarUsuario();
+  atualizarBannersSessao();
   construirNav();
   navegar('dashboard');
 }
 
 async function logout() {
+  if (usuarioLogado?.suporte) {
+    await sairModoSuporte();
+    return;
+  }
   await BoxAPI.logout();
   usuarioLogado = null;
   estado.carrinho = [];
@@ -384,7 +467,7 @@ function construirNav() {
   const nav = document.getElementById('sidebar-nav');
   const pendentesWa = (DB.whatsapp.conversas || []).filter(c => c.status === 'aguardando_humano').length;
   nav.innerHTML = NAV_ITEMS
-    .filter(n => !n.perfil || n.perfil === usuarioLogado.perfil)
+    .filter(n => (!n.perfil || n.perfil === usuarioLogado.perfil) && (n.id !== 'whatsapp' || usuarioLogado.recurso_whatsapp !== 0))
     .map(n => {
       const badge = n.id === 'whatsapp' && pendentesWa > 0
         ? ` <span class="badge badge-danger" style="margin-left:auto;font-size:10px">${pendentesWa}</span>`
@@ -616,8 +699,8 @@ function renderCatalogo() {
       <div class="card-title" style="margin:0">📖 Catálogo — ${prods.length} produto(s)</div>
       ${isGestor ? `<div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-outline btn-sm" data-action="abrir-cadastros">⚙️ Marcas e categorias</button>
-        <button type="button" class="btn btn-outline btn-sm" data-action="acionar-importacao">⬆️ Importar Excel</button>
-        <input id="arquivo-importacao" type="file" accept=".xlsx,.xls,.csv" style="display:none">
+        ${usuarioLogado.recurso_importacao !== 0 ? `<button type="button" class="btn btn-outline btn-sm" data-action="acionar-importacao">⬆️ Importar Excel</button>
+        <input id="arquivo-importacao" type="file" accept=".xlsx,.xls,.csv" style="display:none">` : ''}
         <button type="button" class="btn btn-primary btn-sm" data-action="novo-produto">+ Novo Produto</button>
       </div>` : ''}
     </div>
@@ -1951,6 +2034,18 @@ document.addEventListener('click', async ev => {
       renderPagina();
       showToast(`Atualizado em ${r.afetados} produto(s).`, 'success');
     } catch (e) { showToast(e.message, 'error'); }
+  } else if (action === 'abrir-primeiro-acesso') {
+    abrirSolicitacaoAcesso(ev);
+  } else if (action === 'fechar-primeiro-acesso') {
+    fecharSolicitacaoAcesso();
+  } else if (action === 'nova-solicitacao-acesso') {
+    prepararFormSolicitacao();
+    document.getElementById('sol-nome')?.focus();
+  } else if (action === 'sair-suporte') {
+    await sairModoSuporte();
+  } else if (action === 'fechar-aviso-empresa') {
+    const av = document.getElementById('aviso-empresa-banner');
+    if (av) av.style.display = 'none';
   } else if (action === 'acionar-importacao') {
     document.getElementById('arquivo-importacao')?.click();
   } else if (action === 'img-principal') {
@@ -2180,16 +2275,30 @@ document.addEventListener('submit', async ev => {
 async function init() {
   BoxAPI.setOnSessaoExpirada(tratarSessaoExpirada);
 
-  // Detecta sessão ativa da plataforma
-  try {
-    await BoxAPI.sessaoPlataforma();
-    window.location.href = '/painel.html';
-    return;
-  } catch (e) {}
-
-  // Suporta link dedicado de empresa (?empresa=slug) sem expor a lista pública de clientes
   const params = new URLSearchParams(window.location.search);
   const slugUrl = (params.get('empresa') || '').trim();
+
+  // 1º Verifica sessão ativa de empresa (inclusive Modo Suporte iniciado pelo painel)
+  try {
+    const data = await BoxAPI.sessao();
+    if (data && data.usuario) {
+      usuarioLogado = montarUsuario(data.usuario);
+      await carregarTudo();
+      entrarNoApp();
+      return;
+    }
+  } catch (e) {}
+
+  // 2º Se não há sessão de empresa nem link dedicado (?empresa=), redireciona operador logado ao painel
+  if (!slugUrl) {
+    try {
+      await BoxAPI.sessaoPlataforma();
+      window.location.href = '/painel.html';
+      return;
+    } catch (e) {}
+  }
+
+  // 3º Suporta link dedicado de empresa (?empresa=slug) sem expor a lista pública de clientes
   if (slugUrl) {
     document.getElementById('login-empresa').value = slugUrl;
     try {
@@ -2203,17 +2312,6 @@ async function init() {
     } catch (e) {}
   }
 
-  // Verifica sessão ativa de empresa
-  try {
-    const data = await BoxAPI.sessao();
-    if (data && data.usuario) {
-      usuarioLogado = montarUsuario(data.usuario);
-      await carregarTudo();
-      entrarNoApp();
-      return;
-    }
-  } catch (e) {}
-
   document.getElementById('tela-login').style.display = 'flex';
 }
 
@@ -2221,9 +2319,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('modo-empresa').addEventListener('click', () => alternarModoLogin('empresa'));
   document.getElementById('modo-plataforma').addEventListener('click', () => alternarModoLogin('plataforma'));
   document.getElementById('form-login').addEventListener('submit', fazerLogin);
-  document.getElementById('link-primeiro-acesso').addEventListener('click', abrirSolicitacaoAcesso);
-  document.getElementById('btn-fechar-primeiro-acesso').addEventListener('click', fecharSolicitacaoAcesso);
   document.getElementById('form-primeiro-acesso').addEventListener('submit', enviarSolicitacaoAcesso);
+  document.getElementById('sol-telefone')?.addEventListener('input', ev => {
+    ev.target.value = formatarTelefoneBR(ev.target.value);
+  });
   document.getElementById('btn-logout').addEventListener('click', logout);
   document.getElementById('hamburger').addEventListener('click', toggleSidebar);
   document.getElementById('sidebar-overlay').addEventListener('click', fecharSidebar);

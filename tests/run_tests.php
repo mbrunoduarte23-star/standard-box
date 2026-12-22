@@ -331,6 +331,131 @@ try {
     $rReplay = $anon->req('POST', "{$baseUrl}/api/whatsapp/webhook.php", null, ["X-Hub-Signature-256: {$sig}"], false, $waPayload);
     assert_true($rReplay['status'] === 200 && (int) ($rReplay['json']['processadas'] ?? -1) === 0, 'Webhook WhatsApp garante idempotência contra mensagens duplicadas');
 
+    echo "6. Testes da Central 360° de Controle de Clientes, Primeiro Acesso e Modo Suporte...\n";
+    // 6.1 Solicitação de primeiro acesso ("Contate o administrador")
+    $rSolInvalid = $anon->req('POST', "{$baseUrl}/api/primeiro-acesso.php", [
+        'nome' => 'Maria', 'cargo' => 'vendedor', 'telefone' => '11988887777', 'email' => 'maria@beta.com', 'empresa' => 'Loja Beta', 'confirmou_gestor' => true,
+    ]);
+    assert_true($rSolInvalid['status'] === 422, 'Primeiro acesso rejeita solicitante que não seja gestor (422)');
+
+    $rSolOk = $anon->req('POST', "{$baseUrl}/api/primeiro-acesso.php", [
+        'nome' => 'Maria Gestora', 'cargo' => 'gestor', 'telefone' => '(11) 98888-7777',
+        'email' => 'maria@beta.com.br', 'empresa' => 'Loja Beta', 'observacoes' => 'Cosméticos, 2 lojas',
+        'confirmou_gestor' => true,
+    ]);
+    assert_true($rSolOk['status'] === 201 && (int) ($rSolOk['json']['protocolo'] ?? 0) > 0, 'Primeiro acesso registra solicitação com protocolo e observações');
+    $solId = (int) $rSolOk['json']['protocolo'];
+
+    // Credenciar cliente vinculado à solicitação marca automaticamente como atendida
+    $rBeta = $plat->req('POST', "{$baseUrl}/api/plataforma/clientes.php", [
+        'nome' => 'Loja Beta', 'slug' => 'beta', 'responsavel_nome' => 'Maria Gestora',
+        'email_contato' => 'maria@beta.com.br', 'telefone_contato' => '(11) 98888-7777',
+        'plano' => 'essencial', 'valor_mensal' => 149.90, 'dia_vencimento' => 15,
+        'limite_usuarios' => 1, 'limite_produtos' => 1, 'recurso_whatsapp' => 0, 'recurso_importacao' => 0,
+        'solicitacao_id' => $solId, 'ativo' => 1,
+        'gestor_nome' => 'Maria Gestora', 'gestor_login' => 'maria', 'gestor_senha' => 'BetaGestor2026!',
+    ]);
+    assert_true($rBeta['status'] === 201, 'Credenciamento a partir da solicitação cria cliente com limites e módulos');
+    $betaId = (int) $rBeta['json']['cliente']['id'];
+
+    $rSolList = $plat->req('GET', "{$baseUrl}/api/plataforma/solicitacoes.php");
+    $solBeta = array_values(array_filter($rSolList['json']['solicitacoes'] ?? [], static fn ($s) => (int) $s['id'] === $solId))[0] ?? null;
+    assert_true($solBeta && $solBeta['status'] === 'atendida', 'Solicitação vinculada é marcada como atendida automaticamente');
+
+    // 6.2 Aplicação real de limites do plano e bloqueio de módulos no BOX do cliente
+    $betaCli = new HttpClient();
+    $rBetaLogin = $betaCli->req('POST', "{$baseUrl}/api/login.php", ['empresa_slug' => 'beta', 'login' => 'maria', 'senha' => 'BetaGestor2026!']);
+    assert_true($rBetaLogin['status'] === 200 && (int) ($rBetaLogin['json']['usuario']['recurso_whatsapp'] ?? 1) === 0, 'Login do cliente retorna flags reais do plano');
+
+    $rBetaUser2 = $betaCli->req('POST', "{$baseUrl}/api/usuarios.php", [
+        'nome' => 'Extra User', 'login' => 'extra', 'perfil' => 'funcionario', 'limite_desconto' => 5, 'senha' => 'ExtraUser2026!',
+    ]);
+    assert_true($rBetaUser2['status'] === 403, 'Limite de usuários do plano bloqueia criação acima do contratado (403)');
+
+    $rBetaProd1 = $betaCli->req('POST', "{$baseUrl}/api/produtos.php", ['codigo' => 'B001', 'nome' => 'Produto 1', 'preco_venda' => 25, 'estoque_atual' => 5]);
+    assert_true($rBetaProd1['status'] === 200 || $rBetaProd1['status'] === 201, 'Primeiro produto dentro do limite é permitido');
+    $rBetaProd2 = $betaCli->req('POST', "{$baseUrl}/api/produtos.php", ['codigo' => 'B002', 'nome' => 'Produto 2', 'preco_venda' => 30, 'estoque_atual' => 5]);
+    assert_true($rBetaProd2['status'] === 403, 'Limite de produtos do plano bloqueia segundo produto (403)');
+
+    $rBetaImp = $betaCli->req('POST', "{$baseUrl}/api/importar.php", ['produtos' => [['codigo' => 'BX1', 'nome' => 'Planilha X', 'preco_venda' => 10]]]);
+    assert_true($rBetaImp['status'] === 403, 'Módulo de importação desativado no plano retorna 403');
+
+    $rBetaWa = $betaCli->req('POST', "{$baseUrl}/api/whatsapp/atendimentos.php", ['acao' => 'simular', 'mensagem' => 'oi']);
+    assert_true($rBetaWa['status'] === 403, 'Módulo WhatsApp desativado no plano retorna 403');
+
+    // Upgrade de plano pela Central 360° libera recursos imediatamente
+    $rUpPlano = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", [
+        'acao' => 'plano', 'empresa_id' => $betaId, 'plano' => 'premium', 'valor_mensal' => 399.90,
+        'dia_vencimento' => 20, 'limite_usuarios' => 0, 'limite_produtos' => 0,
+        'recurso_whatsapp' => 1, 'recurso_importacao' => 1, 'exigir_caixa_aberto' => 1,
+    ]);
+    assert_true($rUpPlano['status'] === 200, 'Upgrade de plano para Premium ilimitado pela Central 360°');
+    $rBetaProd2Ok = $betaCli->req('POST', "{$baseUrl}/api/produtos.php", ['codigo' => 'B002', 'nome' => 'Produto 2 Liberado', 'preco_venda' => 30, 'estoque_atual' => 5]);
+    assert_true($rBetaProd2Ok['status'] === 200 || $rBetaProd2Ok['status'] === 201, 'Após upgrade no painel, criação de produto é liberada na hora');
+
+    // 6.3 Comunicado no BOX, renovação contratual, notas internas e ficha 360°
+    $rAviso = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'aviso', 'empresa_id' => $betaId, 'aviso_cliente' => 'Manutenção hoje às 23h']);
+    assert_true($rAviso['status'] === 200, 'Publicação de comunicado para o BOX do cliente');
+    $rBetaSess = $betaCli->req('GET', "{$baseUrl}/api/sessao.php");
+    assert_true(($rBetaSess['json']['usuario']['aviso_cliente'] ?? '') === 'Manutenção hoje às 23h', 'Sessão do cliente recebe comunicado publicado pela plataforma');
+
+    $rRenov = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'renovar_contrato', 'empresa_id' => $betaId, 'meses' => 12]);
+    assert_true($rRenov['status'] === 200 && !empty($rRenov['json']['contrato_vencimento']), 'Renovação de contrato +12 meses');
+
+    $rNota = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'nota', 'empresa_id' => $betaId, 'texto' => 'Cliente pediu treinamento na sexta', 'fixada' => 1]);
+    assert_true($rNota['status'] === 201, 'Criação de nota interna fixada no cliente');
+
+    $rFicha = $plat->req('GET', "{$baseUrl}/api/plataforma/cliente.php?id={$betaId}");
+    assert_true($rFicha['status'] === 200 && count($rFicha['json']['notas'] ?? []) === 1 && count($rFicha['json']['serie_vendas'] ?? []) === 30, 'Ficha 360° retorna KPIs, série de 30 dias e notas internas');
+
+    // 6.4 Modo Suporte ("Acessar BOX do cliente") auditado + saída sem perder sessão da plataforma
+    $supClient = clone $plat;
+    $rSup = $supClient->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'acessar_suporte', 'empresa_id' => $betaId]);
+    assert_true($rSup['status'] === 200, 'Operador inicia Modo Suporte no cliente');
+    $rSupSess = $supClient->req('GET', "{$baseUrl}/api/sessao.php");
+    assert_true($rSupSess['status'] === 200 && ($rSupSess['json']['usuario']['suporte']['operador_nome'] ?? '') === 'Bruno Duarte', 'Sessão no BOX identifica Modo Suporte e nome do operador');
+    $rSupSair = $supClient->req('POST', "{$baseUrl}/api/suporte-sair.php", []);
+    assert_true($rSupSair['status'] === 200, 'Saída do Modo Suporte executada');
+    $rSupPlat = $supClient->req('GET', "{$baseUrl}/api/plataforma/sessao.php");
+    assert_true($rSupPlat['status'] === 200 && ($rSupPlat['json']['operador']['login'] ?? '') === 'bruno', 'Operador permanece autenticado no painel após sair do Modo Suporte');
+
+    // 6.5 Faturas (criação, edição, pagamento com forma, bloqueio de exclusão paga, estorno e exclusão)
+    $rFatCriar = $plat->req('POST', "{$baseUrl}/api/plataforma/faturas.php", [
+        'acao' => 'criar', 'empresa_id' => $betaId, 'competencia' => '2027-01', 'valor' => 399.90, 'vencimento' => '2027-01-20',
+    ]);
+    assert_true($rFatCriar['status'] === 201, 'Criação de fatura avulsa');
+    $faturaId = (int) $rFatCriar['json']['id'];
+    $rFatEdit = $plat->req('POST', "{$baseUrl}/api/plataforma/faturas.php", [
+        'acao' => 'editar', 'id' => $faturaId, 'competencia' => '2027-01', 'valor' => 359.90, 'vencimento' => '2027-01-22', 'observacoes' => 'Desconto pontualidade',
+    ]);
+    assert_true($rFatEdit['status'] === 200, 'Edição de fatura');
+    $rFatPagar = $plat->req('POST', "{$baseUrl}/api/plataforma/faturas.php", ['acao' => 'status', 'id' => $faturaId, 'status' => 'pago', 'forma_pagamento' => 'PIX']);
+    assert_true($rFatPagar['status'] === 200, 'Baixa de fatura com forma de pagamento PIX');
+    $rFatDelPago = $plat->req('POST', "{$baseUrl}/api/plataforma/faturas.php", ['acao' => 'excluir', 'id' => $faturaId]);
+    assert_true($rFatDelPago['status'] === 409, 'Fatura paga não pode ser excluída diretamente (409)');
+
+    // 6.6 Equipe de operadores & Auditoria da plataforma
+    $rOps = $plat->req('GET', "{$baseUrl}/api/plataforma/operadores.php");
+    assert_true($rOps['status'] === 200 && count($rOps['json']['operadores'] ?? []) >= 2, 'Listagem de operadores da plataforma');
+    $rSelfToggle = $plat->req('POST', "{$baseUrl}/api/plataforma/operadores.php", ['acao' => 'toggle', 'id' => (int) $rOps['json']['eu']]);
+    assert_true($rSelfToggle['status'] === 409, 'Operador não pode desativar a própria conta (409)');
+    $rEventos = $plat->req('GET', "{$baseUrl}/api/plataforma/eventos.php?empresa_id={$betaId}&acao=SUPORTE");
+    assert_true($rEventos['status'] === 200 && count($rEventos['json']['eventos'] ?? []) >= 1, 'Auditoria da plataforma filtra eventos por cliente e ação');
+
+    // 6.7 Suspensão com motivo e exclusão segura exigindo cliente suspenso + confirmação por slug
+    $rDelAtivo = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'excluir', 'empresa_id' => $betaId, 'confirmacao' => 'beta']);
+    assert_true($rDelAtivo['status'] === 409, 'Exclusão bloqueada enquanto cliente está ativo (409)');
+
+    $rSuspMotivo = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'suspender', 'empresa_id' => $betaId, 'motivo' => 'Encerramento contratual de teste']);
+    assert_true($rSuspMotivo['status'] === 200, 'Suspensão com motivo obrigatório');
+    $rBetaLoginSusp = $anon->req('POST', "{$baseUrl}/api/login.php", ['empresa_slug' => 'beta', 'login' => 'maria', 'senha' => 'BetaGestor2026!']);
+    assert_true($rBetaLoginSusp['status'] === 403 && str_contains((string) ($rBetaLoginSusp['json']['mensagem'] ?? ''), 'Encerramento contratual'), 'Login de empresa suspensa exibe 403 com o motivo registrado');
+
+    $rDelSlugErrado = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'excluir', 'empresa_id' => $betaId, 'confirmacao' => 'errado']);
+    assert_true($rDelSlugErrado['status'] === 422, 'Exclusão rejeita slug de confirmação incorreto (422)');
+    $rDelOk = $plat->req('POST', "{$baseUrl}/api/plataforma/cliente.php", ['acao' => 'excluir', 'empresa_id' => $betaId, 'confirmacao' => 'beta']);
+    assert_true($rDelOk['status'] === 200, 'Exclusão definitiva concluída após suspensão e confirmação por slug');
+
     echo "\n✅ TODOS OS TESTES PASSARAM COM SUCESSO!\n";
 } finally {
     proc_terminate($serverProc);

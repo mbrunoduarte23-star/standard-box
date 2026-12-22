@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($empresaId <= 0) {
         json_response(['ok' => false, 'mensagem' => 'Empresa inválida.'], 422);
     }
-    $stmt = $pdo->prepare('SELECT id, empresa_id, nome, login, perfil, limite_desconto, ativo, criado_em FROM usuarios WHERE empresa_id=:empresa ORDER BY nome');
+    $stmt = $pdo->prepare("SELECT u.id, u.empresa_id, u.nome, u.login, u.perfil, u.limite_desconto, u.ativo, u.criado_em, (SELECT MAX(a.criado_em) FROM auditoria a WHERE a.usuario_id=u.id AND a.empresa_id=u.empresa_id AND a.acao='LOGIN') AS ultimo_login FROM usuarios u WHERE u.empresa_id=:empresa ORDER BY u.ativo DESC, u.perfil, u.nome");
     $stmt->execute(['empresa' => $empresaId]);
     $usuarios = array_map(static function (array $u): array {
         $u['id'] = (int) $u['id'];
@@ -50,6 +50,7 @@ if ($acao === 'criar') {
     if (!$emp->fetch()) {
         json_response(['ok' => false, 'mensagem' => 'Empresa não encontrada.'], 404);
     }
+    box_verificar_limite($empresaId, 'usuarios');
     try {
         $pdo->prepare('INSERT INTO usuarios (empresa_id, nome, login, senha_hash, perfil, limite_desconto, ativo) VALUES (:empresa,:nome,:login,:senha,:perfil,:limite,1)')
             ->execute([
@@ -81,10 +82,54 @@ if ($acao === 'toggle') {
         json_response(['ok' => false, 'mensagem' => 'Usuário não encontrado.'], 404);
     }
     $novoStatus = ((int) $alvo['ativo']) ? 0 : 1;
+    if ($novoStatus === 1) {
+        box_verificar_limite((int) $alvo['empresa_id'], 'usuarios');
+    }
     $pdo->prepare('UPDATE usuarios SET ativo=:ativo, sessao_versao = sessao_versao + 1 WHERE id=:id')
         ->execute(['ativo' => $novoStatus, 'id' => $id]);
     registrar_evento_plataforma($operador, 'USUARIO_STATUS_PLATAFORMA', (int) $alvo['empresa_id'], ['usuario_id' => $id, 'ativo' => $novoStatus]);
     json_response(['ok' => true, 'ativo' => $novoStatus]);
+}
+
+if ($acao === 'editar') {
+    $id = (int) ($body['id'] ?? 0);
+    $nome = texto($body['nome'] ?? '', 160);
+    $login = texto($body['login'] ?? '', 120);
+    $perfil = texto($body['perfil'] ?? 'funcionario', 20);
+    $limite = max(0.0, min(100.0, (float) ($body['limite_desconto'] ?? 0)));
+    if ($id <= 0 || $nome === '' || $login === '' || !in_array($perfil, ['gestor', 'funcionario'], true)) {
+        json_response(['ok' => false, 'mensagem' => 'Informe nome, login e perfil válidos.'], 422);
+    }
+    $s = $pdo->prepare('SELECT id, empresa_id FROM usuarios WHERE id=:id LIMIT 1');
+    $s->execute(['id' => $id]);
+    $alvo = $s->fetch();
+    if (!$alvo) {
+        json_response(['ok' => false, 'mensagem' => 'Usuário não encontrado.'], 404);
+    }
+    try {
+        $pdo->prepare('UPDATE usuarios SET nome=:n, login=:l, perfil=:p, limite_desconto=:d WHERE id=:id')
+            ->execute(['n' => $nome, 'l' => $login, 'p' => $perfil, 'd' => $limite, 'id' => $id]);
+    } catch (PDOException $e) {
+        if (box_is_unique_violation($e)) {
+            json_response(['ok' => false, 'mensagem' => 'Este login já está em uso nesta empresa.'], 409);
+        }
+        throw $e;
+    }
+    registrar_evento_plataforma($operador, 'USUARIO_EDITADO_PLATAFORMA', (int) $alvo['empresa_id'], ['usuario_id' => $id, 'login' => $login, 'perfil' => $perfil, 'limite_desconto' => $limite]);
+    json_response(['ok' => true]);
+}
+
+if ($acao === 'encerrar_sessao') {
+    $id = (int) ($body['id'] ?? 0);
+    $s = $pdo->prepare('SELECT id, empresa_id, login FROM usuarios WHERE id=:id LIMIT 1');
+    $s->execute(['id' => $id]);
+    $alvo = $s->fetch();
+    if (!$alvo) {
+        json_response(['ok' => false, 'mensagem' => 'Usuário não encontrado.'], 404);
+    }
+    $pdo->prepare('UPDATE usuarios SET sessao_versao = sessao_versao + 1 WHERE id=:id')->execute(['id' => $id]);
+    registrar_evento_plataforma($operador, 'SESSAO_USUARIO_ENCERRADA', (int) $alvo['empresa_id'], ['usuario_id' => $id, 'login' => $alvo['login']]);
+    json_response(['ok' => true]);
 }
 
 // Redefinir senha (inclusive gestores) e derrubar sessões ativas

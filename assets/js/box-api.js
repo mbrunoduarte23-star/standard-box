@@ -72,6 +72,7 @@ window.BoxAPI = (() => {
     loginPlataforma: (login, senha) =>
       jsonPost('/api/plataforma/login.php', { login, senha }, { ignorar401: true }),
     logout: () => jsonPost('/api/logout.php', {}, { ignorar401: true }).catch(() => ({})),
+    sairSuporte: () => jsonPost('/api/suporte-sair.php', {}, { ignorar401: true }),
     solicitarPrimeiroAcesso: dados => jsonPost('/api/primeiro-acesso.php', dados, { ignorar401: true }),
 
     listarProdutos: empresaId => request(`/api/produtos.php?empresa_id=${encodeURIComponent(empresaId)}`),

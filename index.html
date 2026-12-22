@@ -66,34 +66,78 @@
         <button id="btn-login" type="submit" class="btn btn-primary btn-full btn-lg">Entrar no sistema</button>
       </form>
 
-      <p class="login-hint">
-        <span id="login-hint-text">Primeiro acesso? <a href="#" id="link-primeiro-acesso">Contate o administrador</a></span>
+      <div id="bloco-primeiro-acesso" class="first-access-card">
+        <div class="first-access-copy">
+          <strong>Primeiro acesso de nova empresa?</strong>
+          <span>Solicite o credenciamento oficial da sua loja com nossa equipe.</span>
+        </div>
+        <button type="button" id="link-primeiro-acesso" class="btn btn-outline btn-sm" data-action="abrir-primeiro-acesso">
+          Contate o administrador
+        </button>
+      </div>
+      <p id="login-hint-plataforma" class="login-hint" style="display:none">
+        Acesso exclusivo para operadores credenciados da plataforma StandardBox.
       </p>
     </div>
   </div>
 </div>
 
-<!-- Modal Primeiro Acesso -->
-<div id="modal-primeiro-acesso" class="modal-overlay" style="display:none">
-  <div class="modal-box" style="max-width:560px">
+<!-- Modal Primeiro Acesso (Contate o Administrador) -->
+<div id="modal-primeiro-acesso" class="modal-overlay">
+  <div class="modal-box" style="max-width:580px">
     <div class="modal-header">
-      <span class="modal-title">Solicitar primeiro acesso</span>
-      <button type="button" class="modal-close" id="btn-fechar-primeiro-acesso">×</button>
+      <span class="modal-title">Solicitar acesso ao StandardBox</span>
+      <button type="button" class="modal-close" id="btn-fechar-primeiro-acesso" data-action="fechar-primeiro-acesso" aria-label="Fechar">×</button>
     </div>
-    <p style="color:var(--text-2);font-size:13px;margin-bottom:14px">Esta solicitação é exclusiva para gestores de novas empresas. Confirme sua responsabilidade antes de enviar os dados.</p>
+
+    <div class="sol-guide">
+      <div><strong>🏢 Nova empresa:</strong> preencha os dados abaixo para nossa equipe habilitar o ambiente e o gestor inicial.</div>
+      <div style="margin-top:6px"><strong>🔑 Já trabalha em uma loja cadastrada ou esqueceu a senha?</strong> Peça diretamente ao <em>gestor da sua empresa</em> para criar seu usuário ou redefinir sua senha no menu <strong>Usuários</strong>.</div>
+    </div>
+
     <div id="solicitacao-alert"></div>
+
+    <div id="solicitacao-sucesso" class="sol-protocolo" style="display:none"></div>
+
     <form id="form-primeiro-acesso">
       <div class="form-row">
-        <div class="form-group"><label class="form-label" for="sol-nome">Nome completo</label><input id="sol-nome" class="form-control" required maxlength="160"></div>
-        <div class="form-group"><label class="form-label" for="sol-cargo">Cargo</label><select id="sol-cargo" class="form-control" required><option value="">Selecione</option><option value="gestor">Gestor</option></select></div>
+        <div class="form-group">
+          <label class="form-label" for="sol-nome">Nome completo do responsável *</label>
+          <input id="sol-nome" class="form-control" placeholder="Ex.: Maria Souza" required maxlength="160">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="sol-cargo">Cargo *</label>
+          <select id="sol-cargo" class="form-control" required>
+            <option value="gestor" selected>Gestor / Proprietário</option>
+          </select>
+        </div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label" for="sol-telefone">Telefone / WhatsApp</label><input id="sol-telefone" class="form-control" required maxlength="40"></div>
-        <div class="form-group"><label class="form-label" for="sol-email">E-mail</label><input id="sol-email" type="email" class="form-control" required maxlength="180"></div>
+        <div class="form-group">
+          <label class="form-label" for="sol-telefone">Telefone / WhatsApp *</label>
+          <input id="sol-telefone" type="tel" class="form-control" placeholder="(11) 99999-9999" required maxlength="40">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="sol-email">E-mail corporativo *</label>
+          <input id="sol-email" type="email" class="form-control" placeholder="contato@suaempresa.com.br" required maxlength="180">
+        </div>
       </div>
-      <div class="form-group"><label class="form-label" for="sol-empresa">Empresa</label><input id="sol-empresa" class="form-control" required maxlength="160"></div>
-      <label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0;font-size:12.5px;color:var(--text-2)"><input id="sol-confirmacao" type="checkbox" required style="margin-top:3px"><span>Confirmo que sou gestor responsável pela nova empresa informada e autorizo a equipe StandardBox a usar estes dados para realizar o cadastro.</span></label>
-      <button id="btn-solicitacao" class="btn btn-primary btn-full" type="submit">Enviar solicitação</button>
+      <div class="form-group">
+        <label class="form-label" for="sol-empresa">Nome da empresa / loja *</label>
+        <input id="sol-empresa" class="form-control" placeholder="Ex.: Loja Central Cosméticos" required maxlength="160">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="sol-observacoes">Segmento ou observações (opcional)</label>
+        <textarea id="sol-observacoes" class="form-control" rows="2" maxlength="600" placeholder="Ex.: Cosméticos, 3 vendedores, interesse em integração WhatsApp"></textarea>
+      </div>
+      <label class="sol-check">
+        <input id="sol-confirmacao" type="checkbox" required>
+        <span>Confirmo que sou o gestor responsável pela nova empresa informada e autorizo a equipe StandardBox a utilizar estes dados para realizar o credenciamento.</span>
+      </label>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+        <button type="button" class="btn btn-outline" data-action="fechar-primeiro-acesso">Cancelar</button>
+        <button id="btn-solicitacao" class="btn btn-primary" type="submit">Enviar solicitação</button>
+      </div>
     </form>
   </div>
 </div>
@@ -126,6 +170,8 @@
   </aside>
 
   <div class="main-wrap">
+    <div id="suporte-banner" class="suporte-banner" style="display:none"></div>
+    <div id="aviso-empresa-banner" class="aviso-empresa-banner" style="display:none"></div>
     <div class="topbar">
       <div class="topbar-left">
         <button class="hamburger" id="hamburger" type="button" aria-label="Menu">

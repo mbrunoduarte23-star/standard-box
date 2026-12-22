@@ -1,4 +1,4 @@
-const CACHE_NAME = 'standardbox-v4';
+const CACHE_NAME = 'standardbox-v5';
 const ASSETS = [
   '/',
   '/index.html',

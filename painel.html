@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>StandardBox — Painel da Plataforma</title>
+  <title>StandardBox — Central de Controle da Plataforma</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icons/icon.svg">
   <link rel="stylesheet" href="/assets/css/painel.css">
 </head>
 <body>
+  <!-- LOGIN DA PLATAFORMA -->
   <section id="login" class="login">
     <form id="form-login-plataforma" class="box narrow">
-      <div class="brand">📦 StandardBox</div>
-      <p class="subtitle">Painel interno da plataforma</p>
+      <div class="brand">🌐 StandardBox · Orbe</div>
+      <p class="subtitle">Central de controle de clientes e operação SaaS</p>
       <div id="login-msg"></div>
       <div class="field">
         <label for="login-user">Login do operador</label>
@@ -21,56 +22,88 @@
         <label for="login-pass">Senha</label>
         <input id="login-pass" type="password" autocomplete="current-password" required>
       </div>
-      <button class="btn primary" style="width:100%" type="submit">Entrar no painel</button>
-      <p style="color:var(--muted);font-size:12px;margin-top:18px">Acesso exclusivo da equipe StandardBox.</p>
+      <button class="btn primary" style="width:100%;margin-top:6px" type="submit">Entrar na central</button>
+      <p style="color:var(--muted);font-size:12px;margin:16px 0 0;display:flex;justify-content:space-between">
+        <span>Acesso exclusivo da equipe StandardBox.</span>
+        <a href="/?empresa=standard">Ir ao login de loja →</a>
+      </p>
     </form>
   </section>
 
+  <!-- CENTRAL DA PLATAFORMA -->
   <section id="app" class="hidden">
     <header class="top">
-      <div>
-        <strong>StandardBox · Plataforma</strong><br>
-        <small id="operator"></small>
+      <div class="top-brand">
+        <div class="top-orb">🌐</div>
+        <div>
+          <strong>StandardBox · Central de Controle</strong><br>
+          <small id="operator"></small>
+        </div>
       </div>
-      <button id="btn-sair" class="btn outline" type="button">Sair / ir ao BOX</button>
+      <div class="top-actions">
+        <button id="btn-atualizar-tudo" class="btn-top" type="button">↻ Atualizar</button>
+        <button id="btn-minha-senha" class="btn-top" type="button">🔑 Minha senha</button>
+        <button id="btn-sair" class="btn-top" type="button">🚪 Sair</button>
+      </div>
     </header>
 
     <main class="main">
       <div class="panel-head">
         <div>
-          <h1 style="margin:0;font-size:23px">Visão geral dos clientes</h1>
-          <span style="color:var(--muted)">Contratos, utilização, cobranças e gestão segura de acessos.</span>
+          <h1 style="margin:0;font-size:22px">Orbe de Controle de Clientes</h1>
+          <span style="color:var(--muted);font-size:13px">Gerencie planos, limites, módulos, usuários, sessões, cobranças, avisos e suporte direto no BOX de cada cliente.</span>
         </div>
-        <button id="btn-novo-cliente" class="btn primary" type="button">+ Novo cliente</button>
+        <div class="actions">
+          <button id="btn-exportar-clientes" class="btn outline" type="button">📥 Exportar CSV</button>
+          <button id="btn-suspender-inadimplentes" class="btn warning" type="button">⛔ Suspender inadimplentes</button>
+          <button id="btn-novo-cliente" class="btn primary" type="button">+ Novo cliente</button>
+        </div>
       </div>
 
       <div id="metrics" class="grid"></div>
 
-      <div class="tabs">
-        <button id="tab-btn-clientes" class="btn primary" type="button">Clientes</button>
-        <button id="tab-btn-solicitacoes" class="btn outline" type="button">Solicitações de acesso <span id="solicitacoes-count"></span></button>
-        <button id="tab-btn-usuarios" class="btn outline" type="button">Usuários e senhas</button>
-        <button id="tab-btn-faturas" class="btn outline" type="button">Faturas e cobrança <span id="faturas-count"></span></button>
-      </div>
+      <nav class="tabs" aria-label="Seções da plataforma">
+        <button id="tab-btn-clientes" class="tab-pill active" type="button" data-tab="clientes">🏢 Clientes <span id="clientes-count" class="tab-count">0</span></button>
+        <button id="tab-btn-solicitacoes" class="tab-pill" type="button" data-tab="solicitacoes">📩 Solicitações <span id="solicitacoes-count" class="tab-count">0</span></button>
+        <button id="tab-btn-usuarios" class="tab-pill" type="button" data-tab="usuarios">👥 Usuários e senhas</button>
+        <button id="tab-btn-faturas" class="tab-pill" type="button" data-tab="faturas">💳 Faturas e cobrança <span id="faturas-count" class="tab-count">0</span></button>
+        <button id="tab-btn-equipe" class="tab-pill" type="button" data-tab="equipe">🛡️ Equipe da plataforma</button>
+        <button id="tab-btn-auditoria" class="tab-pill" type="button" data-tab="auditoria">📜 Auditoria</button>
+      </nav>
 
+      <!-- ABA 1: CLIENTES -->
       <div id="aba-clientes">
         <div class="panel">
-          <div class="panel-head">
-            <h2>Clientes e contratos</h2>
-            <input id="filtro" placeholder="Buscar cliente ou código..." style="border:1px solid var(--border);border-radius:8px;padding:9px;min-width:240px">
+          <div class="toolbar">
+            <input id="filtro" class="input" placeholder="🔍 Buscar por empresa, código, contato, CPF/CNPJ..." style="flex:1;min-width:230px">
+            <select id="filtro-status" class="input">
+              <option value="todos">Status: Todos</option>
+              <option value="ativos">Somente ativos</option>
+              <option value="suspensos">Suspensos</option>
+              <option value="inadimplentes">Inadimplentes</option>
+              <option value="vencendo">Contrato vencendo / vencido</option>
+            </select>
+            <select id="filtro-plano" class="input">
+              <option value="todos">Plano: Todos</option>
+              <option value="essencial">Essencial</option>
+              <option value="profissional">Profissional</option>
+              <option value="premium">Premium</option>
+              <option value="personalizado">Personalizado</option>
+            </select>
+            <button id="btn-limpar-filtros" class="btn outline btn-sm" type="button">Limpar filtros</button>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Cliente / Código</th>
-                  <th>Status</th>
-                  <th>Plano</th>
+                  <th>Status &amp; Contrato</th>
+                  <th>Plano &amp; Módulos</th>
                   <th>Mensalidade</th>
-                  <th>Vencimento</th>
-                  <th>Uso</th>
+                  <th>Uso &amp; Limites</th>
+                  <th>Vendas 30d</th>
                   <th>Último acesso</th>
-                  <th>Ações</th>
+                  <th>Controle rápido</th>
                 </tr>
               </thead>
               <tbody id="clientes"></tbody>
@@ -79,22 +112,33 @@
         </div>
       </div>
 
+      <!-- ABA 2: SOLICITAÇÕES DE PRIMEIRO ACESSO -->
       <div id="aba-solicitacoes" class="hidden">
         <div class="panel">
           <div class="panel-head">
-            <h2>Solicitações de primeiro acesso</h2>
-            <button id="btn-atualizar-solicitacoes" class="btn outline" type="button">Atualizar</button>
+            <div>
+              <h2>Solicitações de primeiro acesso ("Contate o administrador")</h2>
+              <span style="color:var(--muted);font-size:13px">Pedidos enviados por gestores de novas empresas na tela de login. Ao salvar o cliente a partir de uma solicitação, ela é marcada como atendida automaticamente.</span>
+            </div>
+            <div class="actions">
+              <select id="filtro-solicitacoes" class="input">
+                <option value="todas">Todas</option>
+                <option value="pendente">Pendentes</option>
+                <option value="atendida">Atendidas</option>
+                <option value="arquivada">Arquivadas</option>
+              </select>
+              <button id="btn-atualizar-solicitacoes" class="btn outline" type="button">↻ Atualizar</button>
+            </div>
           </div>
-          <p style="color:var(--muted)">As solicitações enviadas pela tela de login aparecem aqui para conferência e onboarding completo no BOX.</p>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Solicitante</th>
+                  <th>Protocolo / Data</th>
+                  <th>Gestor solicitante</th>
                   <th>Contato</th>
-                  <th>Empresa</th>
-                  <th>Cargo</th>
-                  <th>Data</th>
+                  <th>Empresa / Observações</th>
+                  <th>Validação</th>
                   <th>Status</th>
                   <th>Ações</th>
                 </tr>
@@ -105,15 +149,16 @@
         </div>
       </div>
 
+      <!-- ABA 3: USUÁRIOS E SENHAS -->
       <div id="aba-usuarios" class="hidden">
         <div class="panel">
           <div class="panel-head">
             <div>
-              <h2>Usuários e redefinição de senhas</h2>
-              <span style="color:var(--muted)">Crie gestores/funcionários, desative acessos ou redefina senhas encerrando sessões antigas.</span>
+              <h2>Usuários, perfis e redefinição de senhas por cliente</h2>
+              <span style="color:var(--muted);font-size:13px">Crie gestores ou vendedores, ajuste limites de desconto, entre em modo suporte, encerre sessões ou redefina senhas.</span>
             </div>
             <div class="actions">
-              <select id="u-empresa" style="border:1px solid var(--border);border-radius:8px;padding:9px;min-width:260px">
+              <select id="u-empresa" class="input" style="min-width:260px">
                 <option value="">Selecione uma empresa</option>
               </select>
               <button id="btn-novo-usuario-empresa" class="btn primary" type="button" disabled>+ Novo usuário</button>
@@ -127,29 +172,41 @@
                   <th>Login</th>
                   <th>Perfil</th>
                   <th>Limite Desc.</th>
+                  <th>Último login</th>
                   <th>Status</th>
                   <th>Ações</th>
                 </tr>
               </thead>
               <tbody id="usuarios-plataforma">
-                <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px">Selecione uma empresa.</td></tr>
+                <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">Selecione uma empresa acima para gerenciar seus usuários.</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
 
+      <!-- ABA 4: FATURAS E COBRANÇA -->
       <div id="aba-faturas" class="hidden">
         <div class="panel">
           <div class="panel-head">
             <div>
               <h2>Faturas e controle de mensalidades</h2>
-              <span style="color:var(--muted)">Gere cobranças do mês, registre pagamentos e acompanhe inadimplência.</span>
+              <span style="color:var(--muted);font-size:13px">Gere o lote mensal respeitando o dia de vencimento de cada cliente, registre recebimentos e envie lembretes via WhatsApp.</span>
             </div>
             <div class="actions">
-              <button id="btn-gerar-faturas" class="btn outline" type="button">Gerar faturas do mês</button>
+              <button id="btn-gerar-faturas" class="btn outline" type="button">⚡ Gerar faturas do mês</button>
               <button id="btn-nova-fatura" class="btn primary" type="button">+ Nova fatura</button>
             </div>
+          </div>
+          <div class="toolbar">
+            <input id="filtro-faturas-busca" class="input" placeholder="🔍 Filtrar por cliente ou competência..." style="flex:1;min-width:220px">
+            <select id="filtro-faturas-status" class="input">
+              <option value="todos">Status: Todos</option>
+              <option value="atrasado">Em atraso</option>
+              <option value="pendente">Pendentes</option>
+              <option value="pago">Pagas</option>
+              <option value="cancelado">Canceladas</option>
+            </select>
           </div>
           <div class="table-wrap">
             <table>
@@ -160,7 +217,7 @@
                   <th>Valor</th>
                   <th>Vencimento</th>
                   <th>Status</th>
-                  <th>Pago em</th>
+                  <th>Pagamento</th>
                   <th>Ações</th>
                 </tr>
               </thead>
@@ -169,64 +226,222 @@
           </div>
         </div>
       </div>
+
+      <!-- ABA 5: EQUIPE DA PLATAFORMA (OPERADORES) -->
+      <div id="aba-equipe" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Operadores da plataforma StandardBox</h2>
+              <span style="color:var(--muted);font-size:13px">Contas administrativas com acesso a esta central de controle.</span>
+            </div>
+            <button id="btn-novo-operador" class="btn primary" type="button">+ Novo operador</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Login</th>
+                  <th>Status</th>
+                  <th>Último acesso</th>
+                  <th>Criado em</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="operadores-lista"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 6: AUDITORIA DA PLATAFORMA -->
+      <div id="aba-auditoria" class="hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Trilha de auditoria da plataforma</h2>
+              <span style="color:var(--muted);font-size:13px">Histórico imutável de acessos, alterações contratuais, suspensões, senhas e sessões de suporte.</span>
+            </div>
+            <div class="actions">
+              <select id="aud-empresa" class="input"><option value="">Todos os clientes</option></select>
+              <input id="aud-acao" class="input" placeholder="Filtrar ação (ex: SUPORTE, PLANO)...">
+              <button id="btn-filtrar-auditoria" class="btn outline" type="button">Filtrar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data / Hora</th>
+                  <th>Operador</th>
+                  <th>Ação</th>
+                  <th>Cliente</th>
+                  <th>Detalhes</th>
+                </tr>
+              </thead>
+              <tbody id="auditoria-lista"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </main>
   </section>
 
-  <!-- Modal Cliente -->
+  <!-- DRAWER 360° DE CONTROLE DO CLIENTE -->
+  <div id="drawer-cliente" class="drawer-backdrop hidden">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="dc-titulo">
+      <div class="drawer-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 id="dc-titulo" style="margin:0;font-size:19px">Cliente</h2>
+            <code id="dc-slug" class="slug-pill"></code>
+            <span id="dc-status-badge"></span>
+          </div>
+          <small id="dc-subtitulo" style="color:var(--muted)"></small>
+        </div>
+        <div class="actions" id="dc-acoes-topo"></div>
+      </div>
+      <div class="drawer-tabs">
+        <button type="button" class="dtab active" data-dtab="visao">📊 Visão 360° &amp; Operação</button>
+        <button type="button" class="dtab" data-dtab="plano">⚙️ Plano, Limites &amp; Módulos</button>
+        <button type="button" class="dtab" data-dtab="usuarios">👥 Usuários &amp; Sessões</button>
+        <button type="button" class="dtab" data-dtab="financeiro">💳 Financeiro &amp; Faturas</button>
+        <button type="button" class="dtab" data-dtab="notas">📝 Notas Internas</button>
+        <button type="button" class="dtab" data-dtab="auditoria">🛡️ Auditoria &amp; Risco</button>
+      </div>
+      <div id="dc-conteudo" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CRIAR / EDITAR CLIENTE -->
   <div id="modal-cliente" class="modal-backdrop hidden">
     <form id="form-cliente" class="box">
       <div class="panel-head">
         <h2 id="modal-title">Novo cliente</h2>
-        <button type="button" class="btn outline" data-close-modal>×</button>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
       </div>
       <input id="c-id" type="hidden">
+      <input id="c-solicitacao-id" type="hidden">
+      <div id="c-solicitacao-banner" class="alert info-box hidden"></div>
+
       <div class="form-grid">
         <div class="field"><label for="c-nome">Nome da empresa *</label><input id="c-nome" required></div>
-        <div class="field"><label for="c-slug">Código de acesso (slug)</label><input id="c-slug" placeholder="ex: loja-exemplo (automático se vazio)"></div>
-        <div class="field"><label for="c-plano">Plano</label><select id="c-plano"><option value="essencial">Essencial</option><option value="profissional">Profissional</option><option value="premium">Premium</option><option value="personalizado">Personalizado</option></select></div>
-        <div class="field"><label for="c-valor">Valor mensal (R$)</label><input id="c-valor" type="number" min="0" step="0.01"></div>
-        <div class="field"><label for="c-email">E-mail</label><input id="c-email" type="email"></div>
-        <div class="field"><label for="c-telefone">Telefone</label><input id="c-telefone"></div>
+        <div class="field"><label for="c-slug">Código de acesso (slug)</label><input id="c-slug" placeholder="ex: loja-centro (automático se vazio)"></div>
+        <div class="field"><label for="c-responsavel">Nome do responsável</label><input id="c-responsavel" placeholder="Ex.: Maria Silva"></div>
         <div class="field"><label for="c-documento">CPF / CNPJ</label><input id="c-documento"></div>
+        <div class="field"><label for="c-email">E-mail</label><input id="c-email" type="email"></div>
+        <div class="field"><label for="c-telefone">Telefone / WhatsApp</label><input id="c-telefone" placeholder="(11) 99999-9999"></div>
+      </div>
+
+      <div class="section-divider">Plano comercial e vigência</div>
+      <div class="form-grid-3">
+        <div class="field">
+          <label for="c-plano">Plano</label>
+          <select id="c-plano">
+            <option value="essencial">Essencial</option>
+            <option value="profissional">Profissional</option>
+            <option value="premium">Premium</option>
+            <option value="personalizado">Personalizado</option>
+          </select>
+        </div>
+        <div class="field"><label for="c-valor">Mensalidade (R$)</label><input id="c-valor" type="number" min="0" step="0.01" value="149.90"></div>
+        <div class="field"><label for="c-dia-venc">Dia vencimento (1–28)</label><input id="c-dia-venc" type="number" min="1" max="28" value="10"></div>
+      </div>
+      <div class="form-grid">
         <div class="field"><label for="c-inicio">Início do contrato</label><input id="c-inicio" type="date"></div>
         <div class="field"><label for="c-vencimento">Vencimento do contrato</label><input id="c-vencimento" type="date"></div>
       </div>
-      <div class="field"><label for="c-obs">Observações</label><textarea id="c-obs" rows="2"></textarea></div>
+
+      <div id="bloco-limites-iniciais">
+        <div class="form-grid">
+          <div class="field"><label for="c-lim-usuarios">Limite de usuários (0 = ilimitado)</label><input id="c-lim-usuarios" type="number" min="0" value="3"></div>
+          <div class="field"><label for="c-lim-produtos">Limite de produtos (0 = ilimitado)</label><input id="c-lim-produtos" type="number" min="0" value="500"></div>
+        </div>
+        <div class="form-grid" style="margin-top:4px">
+          <label class="check-row"><input id="c-rec-whatsapp" type="checkbox" checked> 💬 Liberar módulo WhatsApp</label>
+          <label class="check-row"><input id="c-rec-importacao" type="checkbox" checked> ⬆️ Liberar importação Excel</label>
+        </div>
+      </div>
+
+      <div class="field"><label for="c-obs">Observações contratuais</label><textarea id="c-obs" rows="2"></textarea></div>
+
       <div id="bloco-gestor-inicial">
-        <div class="section-divider">Gestor inicial (opcional, já cria o primeiro acesso)</div>
+        <div class="section-divider">Gestor inicial (já libera o primeiro login do cliente)</div>
         <div class="form-grid">
           <div class="field"><label for="c-gestor-nome">Nome do gestor</label><input id="c-gestor-nome" placeholder="Ex.: Maria Silva"></div>
           <div class="field"><label for="c-gestor-login">Login do gestor</label><input id="c-gestor-login" placeholder="Ex.: maria"></div>
         </div>
-        <div class="field"><label for="c-gestor-senha">Senha forte inicial</label><input id="c-gestor-senha" type="password" placeholder="10+ caracteres, maiúscula, minúscula e número"></div>
+        <div class="field">
+          <label for="c-gestor-senha">Senha forte inicial</label>
+          <div class="input-row">
+            <input id="c-gestor-senha" type="text" placeholder="10+ caracteres, maiúscula, minúscula e número">
+            <button type="button" class="btn outline btn-sm" data-action="gerar-senha" data-target="c-gestor-senha">🎲 Gerar senha</button>
+          </div>
+        </div>
       </div>
-      <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input id="c-ativo" type="checkbox" checked> Cliente ativo</label>
-      <button class="btn primary" style="width:100%" type="submit">Salvar cliente</button>
+
+      <button class="btn primary" style="width:100%;margin-top:12px" type="submit">Salvar cliente</button>
     </form>
   </div>
 
-  <!-- Modal Trocar Senha (seguro, sem prompt em texto puro) -->
+  <!-- MODAL SUSPENDER CLIENTE COM MOTIVO -->
+  <div id="modal-suspender" class="modal-backdrop hidden">
+    <form id="form-suspender" class="box narrow">
+      <div class="panel-head">
+        <h2>Suspender acesso do cliente</h2>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
+      </div>
+      <p style="color:var(--muted);margin-top:0">Cliente: <strong id="susp-cliente-nome"></strong>. Todas as sessões abertas serão encerradas imediatamente.</p>
+      <input id="susp-cliente-id" type="hidden">
+      <div class="field">
+        <label for="susp-motivo-preset">Motivo rápido</label>
+        <select id="susp-motivo-preset">
+          <option value="">Selecionar modelo...</option>
+          <option value="Inadimplência — mensalidade em atraso.">Inadimplência — mensalidade em atraso</option>
+          <option value="Contrato encerrado a pedido do cliente.">Encerramento de contrato</option>
+          <option value="Período de avaliação expirado.">Período de teste expirado</option>
+          <option value="Bloqueio preventivo de segurança.">Bloqueio preventivo de segurança</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="susp-motivo">Motivo registrado (visível ao tentar logar) *</label>
+        <textarea id="susp-motivo" rows="3" required placeholder="Descreva o motivo da suspensão..."></textarea>
+      </div>
+      <button class="btn danger-solid" style="width:100%" type="submit">Confirmar suspensão imediata</button>
+    </form>
+  </div>
+
+  <!-- MODAL REDEFINIR SENHA DE USUÁRIO OU OPERADOR -->
   <div id="modal-senha" class="modal-backdrop hidden">
     <form id="form-senha" class="box narrow">
       <div class="panel-head">
-        <h2>Redefinir senha</h2>
-        <button type="button" class="btn outline" data-close-modal>×</button>
+        <h2 id="s-titulo">Redefinir senha</h2>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
       </div>
-      <p style="color:var(--muted);margin-top:0">Usuário: <strong id="s-user-nome"></strong></p>
+      <p style="color:var(--muted);margin-top:0">Conta: <strong id="s-user-nome"></strong></p>
       <input id="s-user-id" type="hidden">
-      <div class="field"><label for="s-nova">Nova senha</label><input id="s-nova" type="password" minlength="10" required placeholder="10+ caracteres, maiúscula, minúscula e número"></div>
-      <div class="field"><label for="s-confirma">Confirmar nova senha</label><input id="s-confirma" type="password" minlength="10" required></div>
-      <button class="btn primary" style="width:100%" type="submit">Salvar nova senha</button>
+      <input id="s-escopo" type="hidden" value="usuario">
+      <div class="field">
+        <label for="s-nova">Nova senha forte *</label>
+        <div class="input-row">
+          <input id="s-nova" type="text" minlength="10" required placeholder="10+ caracteres, maiúscula, minúscula e número">
+          <button type="button" class="btn outline btn-sm" data-action="gerar-senha" data-target="s-nova" data-mirror="s-confirma">🎲 Gerar</button>
+        </div>
+      </div>
+      <div class="field"><label for="s-confirma">Confirmar nova senha *</label><input id="s-confirma" type="text" minlength="10" required></div>
+      <button class="btn primary" style="width:100%" type="submit">Salvar nova senha e encerrar sessões</button>
     </form>
   </div>
 
-  <!-- Modal Novo Usuário da Empresa -->
+  <!-- MODAL CRIAR / EDITAR USUÁRIO DO CLIENTE -->
   <div id="modal-novo-usuario" class="modal-backdrop hidden">
     <form id="form-novo-usuario" class="box narrow">
       <div class="panel-head">
-        <h2>Novo usuário do cliente</h2>
-        <button type="button" class="btn outline" data-close-modal>×</button>
+        <h2 id="nu-titulo">Novo usuário do cliente</h2>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
       </div>
+      <input id="nu-id" type="hidden">
       <input id="nu-empresa-id" type="hidden">
       <div class="field"><label for="nu-nome">Nome completo *</label><input id="nu-nome" required></div>
       <div class="field"><label for="nu-login">Login *</label><input id="nu-login" required></div>
@@ -234,42 +449,95 @@
         <div class="field"><label for="nu-perfil">Perfil</label><select id="nu-perfil"><option value="gestor">Gestor</option><option value="funcionario">Funcionário</option></select></div>
         <div class="field"><label for="nu-limite">Limite desconto (%)</label><input id="nu-limite" type="number" min="0" max="100" value="100"></div>
       </div>
-      <div class="field"><label for="nu-senha">Senha forte *</label><input id="nu-senha" type="password" minlength="10" required placeholder="10+ caracteres, maiúscula, minúscula e número"></div>
-      <button class="btn primary" style="width:100%" type="submit">Criar usuário</button>
+      <div class="field" id="nu-bloco-senha">
+        <label for="nu-senha">Senha forte inicial *</label>
+        <div class="input-row">
+          <input id="nu-senha" type="text" minlength="10" placeholder="10+ caracteres, maiúscula, minúscula e número">
+          <button type="button" class="btn outline btn-sm" data-action="gerar-senha" data-target="nu-senha">🎲 Gerar</button>
+        </div>
+      </div>
+      <button class="btn primary" style="width:100%" type="submit">Salvar usuário</button>
     </form>
   </div>
 
-  <!-- Modal Desempenho por Vendedor -->
-  <div id="modal-vendedores" class="modal-backdrop hidden">
-    <div class="box" style="width:min(760px,100%)">
-      <div class="panel-head">
-        <h2 id="vendedores-titulo">Vendedores</h2>
-        <button type="button" class="btn outline" data-close-modal>×</button>
-      </div>
-      <div class="table-wrap">
-        <table style="min-width:520px">
-          <thead><tr><th>Vendedor</th><th>Perfil</th><th>Status</th><th>Vendas (30d)</th><th>Faturamento (30d)</th></tr></thead>
-          <tbody id="vendedores-lista"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Nova Fatura -->
+  <!-- MODAL CRIAR / EDITAR FATURA -->
   <div id="modal-fatura" class="modal-backdrop hidden">
     <form id="form-fatura" class="box narrow">
       <div class="panel-head">
-        <h2>Nova fatura</h2>
-        <button type="button" class="btn outline" data-close-modal>×</button>
+        <h2 id="f-titulo">Nova fatura</h2>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
       </div>
-      <div class="field"><label for="f-empresa">Cliente *</label><select id="f-empresa" required></select></div>
+      <input id="f-id" type="hidden">
+      <div class="field" id="f-bloco-empresa"><label for="f-empresa">Cliente *</label><select id="f-empresa" required></select></div>
       <div class="form-grid">
         <div class="field"><label for="f-competencia">Competência *</label><input id="f-competencia" placeholder="2026-12" required></div>
         <div class="field"><label for="f-valor">Valor (R$) *</label><input id="f-valor" type="number" step="0.01" min="0.01" required></div>
       </div>
       <div class="field"><label for="f-vencimento">Vencimento *</label><input id="f-vencimento" type="date" required></div>
       <div class="field"><label for="f-obs">Observações</label><textarea id="f-obs" rows="2"></textarea></div>
-      <button class="btn primary" style="width:100%" type="submit">Registrar fatura</button>
+      <button class="btn primary" style="width:100%" type="submit">Salvar fatura</button>
+    </form>
+  </div>
+
+  <!-- MODAL REGISTRAR PAGAMENTO DE FATURA -->
+  <div id="modal-pagar-fatura" class="modal-backdrop hidden">
+    <form id="form-pagar-fatura" class="box narrow">
+      <div class="panel-head">
+        <h2>Confirmar recebimento</h2>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
+      </div>
+      <p id="pf-resumo" style="color:var(--muted);margin-top:0"></p>
+      <input id="pf-id" type="hidden">
+      <div class="field">
+        <label for="pf-forma">Forma de pagamento</label>
+        <select id="pf-forma">
+          <option value="PIX">PIX</option>
+          <option value="Boleto">Boleto</option>
+          <option value="Cartão">Cartão</option>
+          <option value="Transferência">Transferência</option>
+          <option value="Dinheiro">Dinheiro</option>
+        </select>
+      </div>
+      <button class="btn primary" style="width:100%" type="submit">✅ Marcar como paga</button>
+    </form>
+  </div>
+
+  <!-- MODAL NOVO OPERADOR DA PLATAFORMA -->
+  <div id="modal-operador" class="modal-backdrop hidden">
+    <form id="form-operador" class="box narrow">
+      <div class="panel-head">
+        <h2>Novo operador da plataforma</h2>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
+      </div>
+      <div class="field"><label for="op-nome">Nome completo *</label><input id="op-nome" required></div>
+      <div class="field"><label for="op-login">Login *</label><input id="op-login" required placeholder="ex: carlos"></div>
+      <div class="field">
+        <label for="op-senha">Senha forte *</label>
+        <div class="input-row">
+          <input id="op-senha" type="text" minlength="10" required>
+          <button type="button" class="btn outline btn-sm" data-action="gerar-senha" data-target="op-senha">🎲 Gerar</button>
+        </div>
+      </div>
+      <button class="btn primary" style="width:100%" type="submit">Criar operador</button>
+    </form>
+  </div>
+
+  <!-- MODAL TROCAR MINHA SENHA (OPERADOR LOGADO) -->
+  <div id="modal-minha-senha" class="modal-backdrop hidden">
+    <form id="form-minha-senha" class="box narrow">
+      <div class="panel-head">
+        <h2>Alterar minha senha</h2>
+        <button type="button" class="btn outline btn-sm" data-close-modal>×</button>
+      </div>
+      <div class="field"><label for="ms-atual">Senha atual *</label><input id="ms-atual" type="password" required></div>
+      <div class="field">
+        <label for="ms-nova">Nova senha forte *</label>
+        <div class="input-row">
+          <input id="ms-nova" type="text" minlength="10" required>
+          <button type="button" class="btn outline btn-sm" data-action="gerar-senha" data-target="ms-nova">🎲 Gerar</button>
+        </div>
+      </div>
+      <button class="btn primary" style="width:100%" type="submit">Atualizar minha senha</button>
     </form>
   </div>
 

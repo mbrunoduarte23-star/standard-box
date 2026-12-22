@@ -183,6 +183,7 @@ if ($method === 'POST') {
             json_response(['ok' => true, 'id' => $id, 'codigo' => $codigo, 'estoque_atual' => $novoEstoque]);
         }
 
+        box_verificar_limite($empresaId, 'produtos');
         $estoqueInicial = max(0.0, (float) ($body['estoque_atual'] ?? 0));
         $pdo->beginTransaction();
         $stmt = $pdo->prepare(

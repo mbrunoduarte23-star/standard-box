@@ -9,6 +9,13 @@ $pdo = box_db();
 $empresaId = empresa_id_autorizada($usuario, $_REQUEST['empresa_id'] ?? null);
 $method = $_SERVER['REQUEST_METHOD'];
 
+if (box_empresa_config($empresaId)['recurso_whatsapp'] !== 1) {
+    if ($method === 'GET') {
+        json_response(['ok' => true, 'recurso_desativado' => true, 'conversas' => [], 'reservas' => [], 'canal' => null]);
+    }
+    box_exigir_recurso($empresaId, 'whatsapp');
+}
+
 if ($method === 'GET') {
     assistente_expirar_reservas($pdo, $empresaId);
 

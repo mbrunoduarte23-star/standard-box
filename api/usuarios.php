@@ -48,6 +48,9 @@ if ($acao === 'toggle') {
         json_response(['ok' => false, 'mensagem' => 'Usuário não encontrado.'], 404);
     }
     $novoStatus = ((int) $alvo['ativo']) ? 0 : 1;
+    if ($novoStatus === 1) {
+        box_verificar_limite($empresaId, 'usuarios');
+    }
     $pdo->prepare('UPDATE usuarios SET ativo=:ativo, sessao_versao = sessao_versao + 1 WHERE id=:id AND empresa_id=:empresa_id')
         ->execute(['ativo' => $novoStatus, 'id' => $id, 'empresa_id' => $empresaId]);
     registrar_auditoria($usuarioAtual, 'USUARIO_STATUS_ALTERADO', 'usuario', $id, ['login' => $alvo['login'], 'ativo' => $novoStatus]);
@@ -91,6 +94,7 @@ try {
         }
         registrar_auditoria($usuarioAtual, 'USUARIO_EDITADO', 'usuario', $id, ['login' => $login, 'perfil' => $perfil, 'senha_alterada' => $senha !== '']);
     } else {
+        box_verificar_limite($empresaId, 'usuarios');
         $stmt = $pdo->prepare('INSERT INTO usuarios (empresa_id, nome, login, senha_hash, perfil, limite_desconto, ativo) VALUES (:empresa_id,:nome,:login,:senha_hash,:perfil,:limite,1)');
         $stmt->execute([
             'empresa_id' => $empresaId,

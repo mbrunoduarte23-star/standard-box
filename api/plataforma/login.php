@@ -38,7 +38,7 @@ unset($op['senha_hash']);
 $op['id'] = (int) $op['id'];
 $op['sessao_versao'] = (int) ($op['sessao_versao'] ?? 1);
 $_SESSION['box_plataforma'] = $op;
-unset($_SESSION['box_usuario']);
+unset($_SESSION['box_usuario'], $_SESSION['box_suporte']);
 registrar_evento_plataforma($op, 'LOGIN_PLATAFORMA', null, ['ip' => $ip]);
 
 json_response([

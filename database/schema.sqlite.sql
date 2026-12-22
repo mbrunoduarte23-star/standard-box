@@ -15,7 +15,16 @@ CREATE TABLE IF NOT EXISTS empresas (
     exigir_caixa_aberto INTEGER NOT NULL DEFAULT 0,
     observacoes TEXT,
     criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    ultimo_acesso TEXT
+    ultimo_acesso TEXT,
+    responsavel_nome TEXT,
+    limite_usuarios INTEGER NOT NULL DEFAULT 0,
+    limite_produtos INTEGER NOT NULL DEFAULT 0,
+    recurso_whatsapp INTEGER NOT NULL DEFAULT 1,
+    recurso_importacao INTEGER NOT NULL DEFAULT 1,
+    aviso_cliente TEXT,
+    motivo_suspensao TEXT,
+    suspensa_em TEXT,
+    dia_vencimento INTEGER NOT NULL DEFAULT 10
 );
 
 CREATE TABLE IF NOT EXISTS usuarios (
@@ -263,7 +272,18 @@ CREATE TABLE IF NOT EXISTS plataforma_faturas (
     vencimento TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pendente',
     pago_em TEXT,
+    forma_pagamento TEXT,
     observacoes TEXT,
+    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS plataforma_notas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    empresa_id INTEGER NOT NULL,
+    operador_id INTEGER,
+    texto TEXT NOT NULL,
+    fixada INTEGER NOT NULL DEFAULT 0,
     criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (empresa_id) REFERENCES empresas(id) ON DELETE CASCADE
 );
@@ -300,3 +320,5 @@ CREATE INDEX IF NOT EXISTS idx_faturas_empresa_status ON plataforma_faturas (emp
 CREATE INDEX IF NOT EXISTS idx_wa_canais_phone ON whatsapp_canais (phone_number_id);
 CREATE INDEX IF NOT EXISTS idx_wa_conversas_empresa_status ON whatsapp_conversas (empresa_id, status, atualizado_em);
 CREATE INDEX IF NOT EXISTS idx_reservas_empresa_status ON reservas_estoque (empresa_id, status, expira_em);
+CREATE INDEX IF NOT EXISTS idx_plataforma_notas_empresa ON plataforma_notas (empresa_id, criado_em);
+CREATE INDEX IF NOT EXISTS idx_plataforma_eventos_empresa ON plataforma_eventos (empresa_id, criado_em);

@@ -11,6 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $body = request_json();
 $empresaId = empresa_id_autorizada($usuario, $body['empresa_id'] ?? $_REQUEST['empresa_id'] ?? null);
+box_exigir_recurso($empresaId, 'importacao');
 $linhas = $body['produtos'] ?? [];
 if (!is_array($linhas) || count($linhas) === 0 || count($linhas) > 2000) {
     json_response(['ok' => false, 'mensagem' => 'Envie entre 1 e 2.000 produtos válidos.'], 422);
@@ -85,6 +86,15 @@ try {
             'validade' => $validade,
         ]);
         $ok++;
+    }
+    $cfgLimite = box_empresa_config($empresaId)['limite_produtos'];
+    if ($cfgLimite > 0) {
+        $cnt = $pdo->prepare('SELECT COUNT(*) FROM produtos WHERE empresa_id=:id AND ativo=1');
+        $cnt->execute(['id' => $empresaId]);
+        if ((int) $cnt->fetchColumn() > $cfgLimite) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'mensagem' => "A importação ultrapassaria o limite do plano ({$cfgLimite} produtos ativos). Fale com o suporte StandardBox para ampliar o plano."], 403);
+        }
     }
     $pdo->commit();
     registrar_auditoria($usuario, 'IMPORTACAO_CATALOGO', 'produto', null, ['processados' => $ok, 'erros' => count($erros)]);

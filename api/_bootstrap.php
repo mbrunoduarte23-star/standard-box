@@ -224,7 +224,8 @@ function usuario_atual(): ?array
     try {
         $stmt = box_db()->prepare(
             'SELECT u.id, u.empresa_id, u.nome, u.login, u.perfil, u.limite_desconto, u.ativo, u.sessao_versao,
-                    e.nome AS empresa_nome, e.slug AS empresa_slug, e.ativo AS empresa_ativo, e.exigir_caixa_aberto
+                    e.nome AS empresa_nome, e.slug AS empresa_slug, e.ativo AS empresa_ativo, e.exigir_caixa_aberto,
+                    e.recurso_whatsapp, e.recurso_importacao, e.aviso_cliente
              FROM usuarios u
              JOIN empresas e ON e.id = u.empresa_id
              WHERE u.id = :id AND u.empresa_id = :empresa_id
@@ -251,12 +252,94 @@ function usuario_atual(): ?array
         $atual['ativo'] = (int) $atual['ativo'];
         $atual['sessao_versao'] = (int) ($atual['sessao_versao'] ?? 1);
         $atual['exigir_caixa_aberto'] = (int) ($atual['exigir_caixa_aberto'] ?? 0);
+        $atual['recurso_whatsapp'] = (int) ($atual['recurso_whatsapp'] ?? 1);
+        $atual['recurso_importacao'] = (int) ($atual['recurso_importacao'] ?? 1);
+        $atual['aviso_cliente'] = (string) ($atual['aviso_cliente'] ?? '');
         unset($atual['empresa_ativo']);
+
+        // Modo suporte (operador da plataforma acessando o BOX do cliente): exige operador ainda válido
+        $atual['suporte'] = null;
+        if (isset($_SESSION['box_suporte']) && is_array($_SESSION['box_suporte'])) {
+            $sup = $_SESSION['box_suporte'];
+            $opStmt = box_db()->prepare('SELECT id, nome, ativo, sessao_versao FROM plataforma_operadores WHERE id=:id LIMIT 1');
+            $opStmt->execute(['id' => (int) ($sup['operador_id'] ?? 0)]);
+            $op = $opStmt->fetch();
+            $platSessao = $_SESSION['box_plataforma'] ?? null;
+            if (
+                !$op || (int) $op['ativo'] !== 1
+                || (int) ($sup['empresa_id'] ?? 0) !== $atual['empresa_id']
+                || !is_array($platSessao)
+                || (int) ($platSessao['id'] ?? 0) !== (int) $op['id']
+                || (int) ($platSessao['sessao_versao'] ?? 1) !== (int) ($op['sessao_versao'] ?? 1)
+            ) {
+                unset($_SESSION['box_usuario'], $_SESSION['box_suporte']);
+                return null;
+            }
+            $atual['suporte'] = [
+                'operador_id' => (int) $op['id'],
+                'operador_nome' => (string) $op['nome'],
+                'iniciado_em' => (string) ($sup['iniciado_em'] ?? ''),
+            ];
+        }
+
         $_SESSION['box_usuario'] = $atual;
         return $atual;
     } catch (Throwable $e) {
         error_log('Falha ao validar sessão do usuário: ' . $e->getMessage());
         return null;
+    }
+}
+
+/**
+ * Configuração comercial da empresa (limites do plano e recursos liberados pela plataforma).
+ */
+function box_empresa_config(int $empresaId): array
+{
+    $stmt = box_db()->prepare('SELECT id, limite_usuarios, limite_produtos, recurso_whatsapp, recurso_importacao FROM empresas WHERE id=:id LIMIT 1');
+    $stmt->execute(['id' => $empresaId]);
+    $cfg = $stmt->fetch() ?: [];
+    return [
+        'limite_usuarios' => (int) ($cfg['limite_usuarios'] ?? 0),
+        'limite_produtos' => (int) ($cfg['limite_produtos'] ?? 0),
+        'recurso_whatsapp' => (int) ($cfg['recurso_whatsapp'] ?? 1),
+        'recurso_importacao' => (int) ($cfg['recurso_importacao'] ?? 1),
+    ];
+}
+
+function box_exigir_recurso(int $empresaId, string $recurso): void
+{
+    $cfg = box_empresa_config($empresaId);
+    $chave = 'recurso_' . $recurso;
+    if (array_key_exists($chave, $cfg) && (int) $cfg[$chave] !== 1) {
+        $nomes = ['whatsapp' => 'Atendimento WhatsApp', 'importacao' => 'Importação de planilhas'];
+        $nome = $nomes[$recurso] ?? $recurso;
+        json_response(['ok' => false, 'mensagem' => "O recurso \"{$nome}\" não está liberado no plano da sua empresa. Fale com o suporte StandardBox."], 403);
+    }
+}
+
+/**
+ * Garante que a empresa não ultrapasse o limite contratado (0 = ilimitado).
+ */
+function box_verificar_limite(int $empresaId, string $tipo, int $novos = 1): void
+{
+    $cfg = box_empresa_config($empresaId);
+    if ($tipo === 'usuarios') {
+        $limite = $cfg['limite_usuarios'];
+        $sql = 'SELECT COUNT(*) FROM usuarios WHERE empresa_id=:id AND ativo=1';
+        $rotulo = 'usuários ativos';
+    } else {
+        $limite = $cfg['limite_produtos'];
+        $sql = 'SELECT COUNT(*) FROM produtos WHERE empresa_id=:id AND ativo=1';
+        $rotulo = 'produtos ativos';
+    }
+    if ($limite <= 0) {
+        return;
+    }
+    $stmt = box_db()->prepare($sql);
+    $stmt->execute(['id' => $empresaId]);
+    $atual = (int) $stmt->fetchColumn();
+    if ($atual + $novos > $limite) {
+        json_response(['ok' => false, 'mensagem' => "Limite do plano atingido: {$limite} {$rotulo} (atualmente {$atual}). Fale com o suporte StandardBox para ampliar o plano."], 403);
     }
 }
 

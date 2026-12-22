@@ -7,7 +7,7 @@ $op = exigir_operador();
 $pdo = box_db();
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $stmt = $pdo->query('SELECT id, nome, slug, ativo, email_contato, telefone_contato, documento, plano, valor_mensal, contrato_inicio, contrato_vencimento, observacoes, criado_em, ultimo_acesso FROM empresas ORDER BY nome');
+    $stmt = $pdo->query('SELECT id, nome, slug, ativo, email_contato, telefone_contato, documento, responsavel_nome, plano, valor_mensal, dia_vencimento, contrato_inicio, contrato_vencimento, observacoes, criado_em, ultimo_acesso FROM empresas ORDER BY nome');
     json_response(['ok' => true, 'clientes' => $stmt->fetchAll()]);
 }
 
@@ -48,7 +48,10 @@ $dados = [
     'inicio' => $inicio,
     'vencimento' => $vencimento,
     'observacoes' => texto($b['observacoes'] ?? '', 5000),
+    'responsavel' => texto($b['responsavel_nome'] ?? '', 160),
+    'dia' => max(1, min(28, (int) ($b['dia_vencimento'] ?? 10))),
 ];
+$solicitacaoId = (int) ($b['solicitacao_id'] ?? 0);
 
 // Valida dados opcionais do gestor inicial ao criar uma nova empresa
 $gestorNome = texto($b['gestor_nome'] ?? '', 160);
@@ -73,34 +76,40 @@ try {
     }
 
     if ($id > 0) {
+        $atualStmt = $pdo->prepare('SELECT id, ativo FROM empresas WHERE id=:id');
+        $atualStmt->execute(['id' => $id]);
+        $atualEmp = $atualStmt->fetch();
+        if (!$atualEmp) {
+            $pdo->rollBack();
+            json_response(['ok' => false, 'mensagem' => 'Cliente não encontrado.'], 404);
+        }
+        $novoAtivo = array_key_exists('ativo', $b) ? $ativo : (int) $atualEmp['ativo'];
+        $dados['ativo'] = $novoAtivo;
         $stmt = $pdo->prepare(
             'UPDATE empresas
              SET nome=:nome, slug=:slug, ativo=:ativo, email_contato=:email, telefone_contato=:telefone,
                  documento=:documento, plano=:plano, valor_mensal=:valor, contrato_inicio=:inicio,
-                 contrato_vencimento=:vencimento, observacoes=:observacoes
+                 contrato_vencimento=:vencimento, observacoes=:observacoes, responsavel_nome=:responsavel,
+                 dia_vencimento=:dia
              WHERE id=:id'
         );
         $stmt->execute($dados + ['id' => $id]);
-        if ($stmt->rowCount() === 0) {
-            $check = $pdo->prepare('SELECT id FROM empresas WHERE id=:id');
-            $check->execute(['id' => $id]);
-            if (!$check->fetch()) {
-                $pdo->rollBack();
-                json_response(['ok' => false, 'mensagem' => 'Cliente não encontrado.'], 404);
-            }
-        }
-        // Se empresa foi suspensa, invalida imediatamente todas as sessões de seus usuários
-        if ($ativo === 0) {
+        if ($novoAtivo === 0) {
             $pdo->prepare('UPDATE usuarios SET sessao_versao = sessao_versao + 1 WHERE empresa_id=:empresa_id')
                 ->execute(['empresa_id' => $id]);
         }
-        registrar_evento_plataforma($op, 'CLIENTE_ATUALIZADO', $id, ['nome' => $nome, 'slug' => $slug, 'ativo' => $ativo]);
+        registrar_evento_plataforma($op, 'CLIENTE_ATUALIZADO', $id, ['nome' => $nome, 'slug' => $slug, 'ativo' => $novoAtivo]);
     } else {
         $stmt = $pdo->prepare(
-            'INSERT INTO empresas (nome, slug, ativo, email_contato, telefone_contato, documento, plano, valor_mensal, contrato_inicio, contrato_vencimento, observacoes)
-             VALUES (:nome,:slug,:ativo,:email,:telefone,:documento,:plano,:valor,:inicio,:vencimento,:observacoes)'
+            'INSERT INTO empresas (nome, slug, ativo, email_contato, telefone_contato, documento, plano, valor_mensal, contrato_inicio, contrato_vencimento, observacoes, responsavel_nome, dia_vencimento, limite_usuarios, limite_produtos, recurso_whatsapp, recurso_importacao)
+             VALUES (:nome,:slug,:ativo,:email,:telefone,:documento,:plano,:valor,:inicio,:vencimento,:observacoes,:responsavel,:dia,:lu,:lp,:rw,:ri)'
         );
-        $stmt->execute($dados);
+        $stmt->execute($dados + [
+            'lu' => max(0, (int) ($b['limite_usuarios'] ?? 0)),
+            'lp' => max(0, (int) ($b['limite_produtos'] ?? 0)),
+            'rw' => array_key_exists('recurso_whatsapp', $b) ? (!empty($b['recurso_whatsapp']) ? 1 : 0) : 1,
+            'ri' => array_key_exists('recurso_importacao', $b) ? (!empty($b['recurso_importacao']) ? 1 : 0) : 1,
+        ]);
         $id = (int) $pdo->lastInsertId();
 
         if ($criarGestor) {
@@ -112,13 +121,17 @@ try {
                     'senha' => password_hash($gestorSenha, PASSWORD_DEFAULT),
                 ]);
         }
-        registrar_evento_plataforma($op, 'CLIENTE_CRIADO', $id, ['nome' => $nome, 'slug' => $slug, 'gestor_criado' => $criarGestor]);
+        if ($solicitacaoId > 0) {
+            $pdo->prepare("UPDATE solicitacoes_acesso SET status='atendida', atualizado_em=CURRENT_TIMESTAMP, atendida_por=:op WHERE id=:id")
+                ->execute(['op' => (int) $op['id'], 'id' => $solicitacaoId]);
+        }
+        registrar_evento_plataforma($op, 'CLIENTE_CRIADO', $id, ['nome' => $nome, 'slug' => $slug, 'gestor_criado' => $criarGestor, 'solicitacao_id' => $solicitacaoId ?: null]);
     }
 
     $pdo->commit();
     $stmt = $pdo->prepare('SELECT * FROM empresas WHERE id=:id');
     $stmt->execute(['id' => $id]);
-    json_response(['ok' => true, 'cliente' => $stmt->fetch()], $id > 0 && empty($b['id']) ? 201 : 200);
+    json_response(['ok' => true, 'cliente' => $stmt->fetch()], empty($b['id']) ? 201 : 200);
 } catch (PDOException $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();

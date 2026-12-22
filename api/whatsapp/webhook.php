@@ -149,6 +149,12 @@ if (!$canal || empty($canal['empresa_id'])) {
 }
 
 $empresaId = (int) $canal['empresa_id'];
+$recursoStmt = $pdo->prepare('SELECT ativo, recurso_whatsapp FROM empresas WHERE id=:id LIMIT 1');
+$recursoStmt->execute(['id' => $empresaId]);
+$empresaCanal = $recursoStmt->fetch();
+if (!$empresaCanal || (int) $empresaCanal['ativo'] !== 1 || (int) ($empresaCanal['recurso_whatsapp'] ?? 1) !== 1) {
+    json_response(['ok' => true, 'ignorado' => true, 'motivo' => 'recurso_desativado']);
+}
 $processadas = 0;
 $erros = [];
 
