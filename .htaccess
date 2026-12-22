@@ -1,0 +1,11 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(config|database|deploy|docs|tests|includes)(/|$) - [F,L]
+    RewriteRule ^(\.|Dockerfile|render\.yaml|README\.md) - [F,L]
+</IfModule>
+
+<FilesMatch "\.(sql|sqlite|env|md|ya?ml|sh)$">
+    Require all denied
+</FilesMatch>

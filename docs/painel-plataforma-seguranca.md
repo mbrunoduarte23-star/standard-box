@@ -1,45 +1,46 @@
-# Painel da plataforma e segurança
+# Central de Controle da Plataforma ("Orbe") e Segurança
 
-## Painel interno
+## Central interna (`/painel.html`)
 
-O painel interno está disponível em `/painel.html`. Ele usa a tabela `plataforma_operadores` e uma sessão diferente da sessão das lojas. Uma conta de cliente não consegue acessar os endpoints de plataforma.
+A central interna está disponível em `/painel.html` (ou pelo botão **Nossa plataforma** na tela de login). Ela utiliza a tabela `plataforma_operadores`, tokens CSRF dedicados e sessão separada das lojas.
 
-Para criar o primeiro operador no deploy, configure no Render:
+Variáveis de ambiente suportadas no deploy (Render / Docker) para criação inicial de operadores:
 
-- `BOX_PLATFORM_LOGIN`
-- `BOX_PLATFORM_PASSWORD`
-- `BOX_PLATFORM_NAME` (opcional)
+- `BOX_PLATFORM_LOGIN`, `BOX_PLATFORM_PASSWORD`, `BOX_PLATFORM_NAME`
+- `BOX_PLATFORM_LOGIN_2`, `BOX_PLATFORM_PASSWORD_2`, `BOX_PLATFORM_NAME_2`
+- `BOX_PLATFORM_OPERATORS` (JSON com lista de operadores)
 
-A senha deve ter pelo menos 10 caracteres, com letra maiúscula, minúscula e número. O seed cria o operador apenas quando as variáveis estão preenchidas e não substitui a senha posteriormente.
+Novos operadores também podem ser criados, desativados ou ter a senha redefinida diretamente na aba **Equipe da plataforma** dentro do painel.
 
-## Informações monitoradas
+## Recursos da Central 360° de Controle de Clientes
 
-O painel apresenta clientes ativos e suspensos, plano, mensalidade, vencimento do contrato, situação de vencimento, número de usuários, produtos ativos, vendas dos últimos 30 dias, último acesso e MRR contratado.
+1. **Dashboard executivo clicável (8 KPIs)**: total de clientes, ativos, inadimplentes, contratos vencendo em 30 dias, solicitações pendentes, MRR contratado, total recebido no mês e GMV (vendas 30d das lojas).
+2. **Gestão da carteira (`Clientes`)**:
+   - Busca instantânea por nome, código (`slug`), responsável, e-mail, telefone ou CPF/CNPJ;
+   - Filtros por status (`Ativos`, `Suspensos`, `Inadimplentes`, `Contrato vencendo/vencido`) e por plano;
+   - Exportação da carteira filtrada em **CSV**;
+   - **Suspensão automática em lote de inadimplentes** com dias de tolerância configuráveis.
+3. **Drawer 360° por cliente (`🎛️ Controlar` / `api/plataforma/cliente.php`)**:
+   - **Visão 360° & Operação**: vendas 7d/30d/90d, ticket médio, gráfico diário dos últimos 30 dias, top 5 produtos, caixa aberto no momento, estoque a preço de custo, status do canal WhatsApp, renovação rápida de contrato (`+1m`, `+6m`, `+12m`) e publicação de **comunicado no topo do BOX do cliente** (`aviso_cliente`);
+   - **Plano, Limites & Módulos**: presets (`Essencial`, `Profissional`, `Premium`) e controle individual de mensalidade, dia fixo de vencimento, limite de usuários ativos, limite de produtos ativos, liberação do módulo WhatsApp, liberação de importação Excel e exigência de caixa aberto no PDV — todos aplicados em tempo real nas APIs do BOX;
+   - **Usuários & Sessões**: criação e edição de usuários (perfil gestor/funcionário e limite de desconto), gerador de senha forte, invalidação imediata de sessão individual ou de toda a empresa e **Modo Suporte**;
+   - **Modo Suporte (`🛠️ Acessar BOX`)**: permite ao operador autenticado entrar no BOX do cliente (como gestor ou usuário específico) com tarja de identificação visível, registro duplo de auditoria (`ACESSO_SUPORTE_PLATAFORMA` e `SUPORTE_ACESSO_INICIADO`) e retorno em 1 clique ao painel (`/api/suporte-sair.php`) sem encerrar a sessão da plataforma;
+   - **Financeiro & Faturas**: geração mensal respeitando o `dia_vencimento` de cada cliente, criação/edição/exclusão de faturas, baixa com forma de pagamento (`PIX`, `Boleto`, `Cartão`, `Transferência`, `Dinheiro`) e atalho **Cobrar no WhatsApp** com mensagem preenchida;
+   - **Notas Internas**: CRM interno da equipe com fixação no topo da ficha;
+   - **Auditoria & Zona de Risco**: linha do tempo cruzando ações da plataforma e auditoria interna da loja, além de exclusão definitiva protegida (exige cliente previamente suspenso + confirmação digitando o `slug` exato).
 
-## Solicitações e senhas
+## Fluxo "Contate o administrador" (Primeiro acesso)
 
-- O link “Primeiro acesso? Contate o administrador” da tela principal é exclusivo para gestores de novas empresas e abre um formulário com nome, cargo, telefone, e-mail e empresa.
-- O envio exige confirmação explícita de que a pessoa é o gestor responsável; essa confirmação fica salva na solicitação para auditoria.
-- Cada solicitação é gravada em `solicitacoes_acesso`, com status pendente, atendida ou arquivada, e aparece na aba “Solicitações de acesso” do painel.
-- A ação “Abrir cadastro” preenche o cadastro de cliente com os dados recebidos; o operador pode concluir ou ajustar o cadastro antes de salvar.
-- A aba “Usuários e senhas” lista os usuários de cada cliente e permite redefinir a senha de funcionários e gestores pela equipe da plataforma.
-- Senhas nunca são armazenadas em texto puro: a API aplica a política de senha forte e grava somente `password_hash`.
+- Exclusivo para gestores/proprietários de novas empresas, com orientação integrada para funcionários de lojas já cadastradas procurarem o gestor da própria empresa.
+- Valida telefone/WhatsApp (com máscara automática), e-mail, empresa, observações opcionais e confirmação explícita de responsabilidade (`confirmou_gestor`), retornando número de **protocolo** na tela.
+- Na aba **Solicitações**, o botão **🚀 Credenciar** pré-preenche empresa, responsável, login e senha forte inicial; ao salvar o cliente, a solicitação vinculada (`solicitacao_id`) é marcada como `atendida` automaticamente na mesma transação.
 
 ## Segurança aplicada
 
-- Sessões distintas para clientes e operadores da plataforma.
-- Sessão expira após período de inatividade.
-- Cookies HTTP-only, Secure quando o acesso é HTTPS e SameSite Lax.
-- Bloqueio temporário após tentativas repetidas de login.
-- Senhas novas com tamanho e complexidade mínimos.
-- Produtos e vendas sempre vinculados à empresa da sessão.
-- Empresas suspensas não permitem login de seus usuários.
-- Cabeçalhos `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`.
-- Proteção de origem nas operações que alteram dados.
-- Auditoria de operações comerciais e eventos administrativos.
-- Health check verifica a conexão real com o banco.
-- Webhook WhatsApp exige assinatura HMAC e possui idempotência.
-
-## Próximas medidas para produção
-
-Antes de vender o BOX em escala, ainda é recomendado colocar o Render atrás de um domínio com HTTPS gerenciado, configurar alertas de erro, backup automático com teste de restauração, rate limit por IP em proxy/WAF, rotação periódica de segredos, MFA para operadores da plataforma e revisão de dependências.
+- Isolamento multi-tenant estrito (`empresa_id` derivado da sessão autenticada).
+- Validação de `X-CSRF-Token` e verificação de `Origin` em todas as mutações autenticadas.
+- Invalidação imediata de sessões (`sessao_versao`) ao trocar senha, desativar usuário ou suspender empresa.
+- Rate limit persistido em banco (`rate_limits`) para login de loja, login da plataforma e solicitações de primeiro acesso.
+- Senhas fortes obrigatórias com `password_hash` (nunca armazenadas em texto puro).
+- Cabeçalhos `Content-Security-Policy`, `Strict-Transport-Security` (HTTPS), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`.
+- Webhook WhatsApp validado por HMAC (`X-Hub-Signature-256`), idempotência de eventos e respeito ao status do cliente/módulo no plano.

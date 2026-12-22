@@ -25,8 +25,14 @@ if ($id <= 0 || !in_array($status, ['pendente', 'atendida', 'arquivada'], true))
     json_response(['ok' => false, 'mensagem' => 'Solicitação ou status inválido.'], 422);
 }
 
-$stmt = $pdo->prepare('UPDATE solicitacoes_acesso SET status=:status, observacoes=:observacoes, atualizado_em=CURRENT_TIMESTAMP, atendida_por=:operador WHERE id=:id');
-$stmt->execute(['status' => $status, 'observacoes' => $observacoes, 'operador' => (int) $operador['id'], 'id' => $id]);
+// Só sobrescreve as observações quando o campo for enviado (evita apagar anotações ao trocar o status)
+if (array_key_exists('observacoes', $body)) {
+    $stmt = $pdo->prepare('UPDATE solicitacoes_acesso SET status=:status, observacoes=:observacoes, atualizado_em=CURRENT_TIMESTAMP, atendida_por=:operador WHERE id=:id');
+    $stmt->execute(['status' => $status, 'observacoes' => $observacoes, 'operador' => (int) $operador['id'], 'id' => $id]);
+} else {
+    $stmt = $pdo->prepare('UPDATE solicitacoes_acesso SET status=:status, atualizado_em=CURRENT_TIMESTAMP, atendida_por=:operador WHERE id=:id');
+    $stmt->execute(['status' => $status, 'operador' => (int) $operador['id'], 'id' => $id]);
+}
 if ($stmt->rowCount() === 0) {
     json_response(['ok' => false, 'mensagem' => 'Solicitação não encontrada.'], 404);
 }

@@ -1,5 +1,6 @@
 .git
 .gitignore
+.github
 .env
 .env.*
 config/.env
@@ -10,4 +11,5 @@ database/*.sqlite-wal
 uploads/produtos/*
 !uploads/produtos/.gitkeep
 vendor/
+tests/
 /tmp/

@@ -1,0 +1,38 @@
+name: CI — StandardBox
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, mbstring, fileinfo
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: PHP syntax lint
+        run: |
+          find api config database includes tests -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: JavaScript syntax lint
+        run: |
+          node --check assets/js/box-api.js
+          node --check assets/js/box-app.js
+          node --check assets/js/painel.js
+          node --check sw.js
+
+      - name: Run integration test suite
+        run: php tests/run_tests.php
